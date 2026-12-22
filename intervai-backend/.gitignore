@@ -1,0 +1,52 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+*.egg
+
+# Virtual environments
+env/
+venv/
+.venv/
+
+# Environment files — never commit secrets
+.env
+.env.*
+!.env.example
+
+# Uploads and generated recordings
+uploads/
+media/
+recordings/
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+build/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor
+.vscode/
+.idea/
+*.suo
+
+# Operating system
+.DS_Store
+Thumbs.db

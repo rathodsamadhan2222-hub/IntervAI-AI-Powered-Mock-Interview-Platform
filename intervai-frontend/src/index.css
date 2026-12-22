@@ -1,0 +1,168 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap');
+@import './styles/animations.css';
+@import './styles/three.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --primary: #4F46E5;
+    --secondary: #06B6D4;
+    --accent: #8B5CF6;
+    --background: #FFFFFF;
+    --surface: #FAFAFA;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { 
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background-color: #fafafa;
+    background-image:
+      radial-gradient(at 20% 10%, hsla(240, 80%, 95%, 0.6) 0px, transparent 50%),
+      radial-gradient(at 80% 5%,  hsla(189, 90%, 93%, 0.4) 0px, transparent 50%),
+      radial-gradient(at 5%  80%, hsla(255, 80%, 95%, 0.4) 0px, transparent 50%);
+    background-attachment: fixed;
+    color: #111827;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tight;
+  }
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(79, 70, 229, 0.2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(79, 70, 229, 0.4); }
+
+@layer components {
+  /* ── Glass morphism ─────────────────────────────────────────────── */
+  .glass {
+    @apply bg-glass-bg backdrop-blur-md border border-glass-border shadow-glass;
+  }
+
+  .glass-spatial {
+    @apply bg-glass-bg/60 backdrop-blur-spatial border border-glass-border/40 shadow-glass-lg rounded-spatial;
+  }
+
+  .glass-card {
+    @apply bg-white/75 backdrop-blur-xl border border-white/90 shadow-premium-sm transition-all duration-300;
+  }
+
+  .glass-card:hover {
+    @apply shadow-premium-lg -translate-y-1;
+  }
+
+  /* ── Buttons ────────────────────────────────────────────────────── */
+  .btn-premium {
+    @apply px-6 py-3 rounded-full font-semibold transition-all duration-premium active:scale-95 flex items-center justify-center gap-2;
+  }
+
+  .btn-primary {
+    @apply btn-premium bg-primary text-white shadow-glow-primary hover:brightness-110;
+  }
+
+  .btn-secondary {
+    @apply btn-premium glass text-slate-900 hover:bg-white;
+  }
+
+  .btn-glass {
+    @apply glass text-slate-900 px-6 py-3 rounded-full font-semibold transition-all duration-premium hover:bg-white/90 hover:shadow-premium-md hover:-translate-y-0.5;
+  }
+}
+
+/* ── Custom Utilities ── */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.text-gradient {
+  @apply bg-clip-text text-transparent bg-gradient-premium;
+}
+
+.text-gradient-ai {
+  @apply bg-clip-text text-transparent bg-gradient-ai;
+}
+
+.text-glow {
+  text-shadow: 0 0 20px rgba(79, 70, 229, 0.5), 0 0 40px rgba(79, 70, 229, 0.3);
+}
+
+/* ── Noise texture overlay ──────────────────────────────────────── */
+.noise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity: 0.04;
+  pointer-events: none;
+}
+
+/* ── Three.js Container ── */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+/* ── Waveform bars ──────────────────────────────────────────────── */
+.waveform-bar {
+  width: 3px;
+  border-radius: 9999px;
+  transform-origin: bottom;
+  animation: wave-bar var(--duration, 0.8s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes wave-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50%       { transform: scaleY(1); }
+}
+
+@layer utilities {
+  .bg-glass-bg {
+    background-color: rgba(255, 255, 255, 0.7);
+  }
+  .border-glass-border {
+    border-color: rgba(255, 255, 255, 0.6);
+  }
+  .shadow-glass {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+  .backdrop-blur-spatial {
+    backdrop-filter: blur(20px);
+  }
+  .shadow-glass-lg {
+    box-shadow: 0 32px 64px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .rounded-spatial {
+    border-radius: 48px;
+  }
+  .duration-premium {
+    transition-duration: 300ms;
+  }
+}
+
+/* Move Reticle "Flag a bug" button from bottom-left to bottom-right */
+[data-reticle-mark="fab"] {
+  left: auto !important;
+  right: 18px !important;
+}
+

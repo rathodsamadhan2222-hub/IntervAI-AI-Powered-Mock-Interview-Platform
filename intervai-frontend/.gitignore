@@ -1,0 +1,41 @@
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+dist-ssr/
+build/
+
+# Local environment files — never commit secrets
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Local configuration
+*.local
+
+# Vite
+vite.config.js.timestamp-*
+
+# Testing and coverage
+coverage/
+
+# Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
