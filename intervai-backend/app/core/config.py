@@ -1,112 +1,214 @@
+
 """
-config.py — Centralised settings loaded from environment / .env file.
+config.py — Centralised application settings.
 
-All environment variables are defined here with types, defaults, and
-validation. Import `settings` anywhere in the app — never read
-os.environ directly.
+All environment variables are loaded from the .env file or the
+system environment.
 
-Loading order (Pydantic-settings):
-  1. .env file  (if it exists)
-  2. Environment variables  (override .env)
-  3. Default values defined in the class  (fallback)
+Loading priority:
+  1. System environment variables
+  2. .env file
+  3. Default values defined in this class
+
+Import `settings` anywhere in the application.
+Avoid reading os.environ directly.
 """
 
+import warnings
 from typing import List
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+
     model_config = SettingsConfigDict(
-        env_file        = ".env",
-        env_file_encoding = "utf-8",
-        case_sensitive  = False,   # VITE_API_URL and vite_api_url are the same
-        extra           = "ignore", # silently ignore unknown env vars
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
     )
 
-    # ── Database ─────────────────────────────────────────────────────────────
-    # mysql+pymysql://USER:PASSWORD@localhost:3306/intervai
-    # Special chars in password must be URL-encoded: @ → %40
-    DATABASE_URL: str = "mysql+pymysql://USER:PASSWORD@localhost:3306/intervai"
+    # ── Database ─────────────────────────────────────────────────────────
 
-    # ── JWT ───────────────────────────────────────────────────────────────────
-    # Generate: python -c "import secrets; print(secrets.token_hex(32))"
-    SECRET_KEY: str = "CHANGE_ME_generate_with_secrets_token_hex_32"
-    ALGORITHM: str  = "HS256"
-    # Token lifetime in minutes  (default 7 days)
+    DATABASE_URL: str = (
+        "mysql+pymysql://USER:PASSWORD@localhost:3306/intervai"
+    )
+
+    # ── JWT Authentication ───────────────────────────────────────────────
+
+    SECRET_KEY: str = (
+        "CHANGE_ME_generate_with_secrets_token_hex_32"
+    )
+
+    ALGORITHM: str = "HS256"
+
+    # Token lifetime: 7 days
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080
 
-    # ── OpenAI ────────────────────────────────────────────────────────────────
-    OPENAI_API_KEY: str = ""           # OpenRouter key (sk-or-v1-...) for GPT-4o
-    OPENAI_DIRECT_API_KEY: str = ""    # Real OpenAI key (sk-...) for Whisper audio transcription
+    # ── AI Providers ─────────────────────────────────────────────────────
 
-    # ── Google Gemini ─────────────────────────────────────────────────────────
-    # Used for per-answer evaluation/scoring with the full rubric
-    # Get one at: https://aistudio.google.com/apikey
+    # Existing variable name retained for compatibility.
+    # Used for OpenRouter if that is how your AI client is configured.
+    OPENAI_API_KEY: str = ""
+
+    # Direct OpenAI API key, used for services such as Whisper.
+    OPENAI_DIRECT_API_KEY: str = ""
+
+    # Google Gemini API key.
     GEMINI_API_KEY: str = ""
 
-    # ── Google OAuth ──────────────────────────────────────────────────────────
-    # OAuth 2.0 Client ID from Google Cloud Console.
-    # Used to verify Google ID tokens on POST /auth/google.
-    # Get one at: https://console.cloud.google.com/apis/credentials
+    # ── Google OAuth ─────────────────────────────────────────────────────
+
     GOOGLE_CLIENT_ID: str = ""
 
+    # ── File Storage ─────────────────────────────────────────────────────
 
-    # ── File storage ─────────────────────────────────────────────────────────
-    # Relative to project root — created automatically on first upload
     UPLOAD_DIR: str = "uploads/audio"
 
-    # ── CORS ──────────────────────────────────────────────────────────────────
-    # Stored as comma-separated string in .env; parsed into list by validator.
-    # Example: CORS_ORIGINS=http://localhost:5173,https://yourdomain.com
-    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:5174,http://localhost:3000"
+    # ── CORS ─────────────────────────────────────────────────────────────
 
-    # ── App environment ───────────────────────────────────────────────────────
-    ENVIRONMENT: str = "development"  # "development" | "production"
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,"
+        "http://localhost:5174,"
+        "http://localhost:3000"
+    )
 
-    # ── Coding Round Settings ──────────────────────────────────────────────────
+    # ── Application Environment ──────────────────────────────────────────
+
+    ENVIRONMENT: str = "development"
+
+    # ── Coding Round Settings ────────────────────────────────────────────
+
     CODING_QUESTION_COUNT: int = 2
 
-    # ── Computed / validated ──────────────────────────────────────────────────
+    # ── JWT Secret Validation ────────────────────────────────────────────
+
     @field_validator("SECRET_KEY")
     @classmethod
-    def secret_key_must_be_strong(cls, v: str) -> str:
-        if v.startswith("CHANGE_ME"):
-            import warnings
-            warnings.warn(
-                "SECRET_KEY is still the placeholder value. "
-                "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\"",
-                stacklevel=2,
-            )
-        if len(v) < 32:
-            raise ValueError("SECRET_KEY must be at least 32 characters long.")
-        return v
+    def validate_secret_key(cls, value: str) -> str:
 
-    @field_validator("OPENAI_API_KEY")
-    @classmethod
-    def warn_if_openai_missing(cls, v: str) -> str:
-        if not v:
-            import warnings
-            warnings.warn(
-                "OPENAI_API_KEY is not set. "
-                "GPT-4o question generation and Whisper transcription will fail.",
-                stacklevel=2,
+        if value.startswith("CHANGE_ME"):
+            raise ValueError(
+                "SECRET_KEY is still using the placeholder. "
+                "Generate a secure key using: "
+                "python -c \"import secrets; "
+                "print(secrets.token_hex(32))\""
             )
-        return v
+
+        if len(value) < 64:
+            raise ValueError(
+                "SECRET_KEY must contain at least 64 characters."
+            )
+
+        return value
+
+    # ── Environment Validation ──────────────────────────────────────────
+
+    @field_validator("ENVIRONMENT")
+    @classmethod
+    def validate_environment(cls, value: str) -> str:
+
+        value = value.strip().lower()
+
+        allowed_environments = {
+            "development",
+            "production",
+            "testing",
+        }
+
+        if value not in allowed_environments:
+            raise ValueError(
+                f"Invalid ENVIRONMENT: {value}. "
+                f"Allowed values: {allowed_environments}"
+            )
+
+        return value
+
+    # ── Database Validation ──────────────────────────────────────────────
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def validate_database_url(cls, value: str) -> str:
+
+        if not value.strip():
+            raise ValueError("DATABASE_URL cannot be empty.")
+
+        if "USER:PASSWORD" in value:
+            raise ValueError(
+                "DATABASE_URL still contains placeholder credentials."
+            )
+
+        return value
+
+    # ── Coding Question Validation ───────────────────────────────────────
+
+    @field_validator("CODING_QUESTION_COUNT")
+    @classmethod
+    def validate_coding_question_count(cls, value: int) -> int:
+
+        if value < 1:
+            raise ValueError(
+                "CODING_QUESTION_COUNT must be at least 1."
+            )
+
+        return value
+
+    # ── Production Configuration Validation ──────────────────────────────
+
+    @model_validator(mode="after")
+    def validate_production_settings(self):
+
+        if self.ENVIRONMENT == "production":
+
+            if "localhost" in self.DATABASE_URL.lower():
+                raise ValueError(
+                    "Production DATABASE_URL cannot use localhost."
+                )
+
+            if "127.0.0.1" in self.DATABASE_URL:
+                raise ValueError(
+                    "Production DATABASE_URL cannot use 127.0.0.1."
+                )
+
+            if not self.GOOGLE_CLIENT_ID:
+                warnings.warn(
+                    "GOOGLE_CLIENT_ID is not configured.",
+                    stacklevel=2,
+                )
+
+        return self
+
+    # ── CORS Origins ────────────────────────────────────────────────────
 
     @property
     def cors_origins_list(self) -> List[str]:
-        """Parse CORS_ORIGINS string into a list of stripped origin URLs."""
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        """
+        Convert comma-separated CORS origins into a clean list.
+        """
+
+        return [
+            origin.strip()
+            for origin in self.CORS_ORIGINS.split(",")
+            if origin.strip()
+        ]
+
+    # ── Environment Properties ───────────────────────────────────────────
 
     @property
     def is_production(self) -> bool:
-        return self.ENVIRONMENT.lower() == "production"
+        return self.ENVIRONMENT == "production"
 
     @property
     def is_development(self) -> bool:
-        return self.ENVIRONMENT.lower() == "development"
+        return self.ENVIRONMENT == "development"
+
+    @property
+    def is_testing(self) -> bool:
+        return self.ENVIRONMENT == "testing"
 
 
-# Singleton — import this everywhere
+# ── Application Settings Singleton ───────────────────────────────────────
+
 settings = Settings()
