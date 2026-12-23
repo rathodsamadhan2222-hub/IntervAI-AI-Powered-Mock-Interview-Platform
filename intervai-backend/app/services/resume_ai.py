@@ -124,9 +124,9 @@ def extract_profile_from_resume(resume_text: str) -> dict:
             temperature=0.1,
         )
         content = response.choices[0].message.content.strip()
-        print(f"[GPT-4o-Mini] raw resume extraction response (first 500 chars): {content[:500]}")
 
         parsed_data = _parse_json_from_ai_response(content)
+        print("[GPT-4o-Mini] Resume profile extraction completed successfully.")
 
         # Ensure required fallback lists and structures exist
         parsed_data.setdefault("strengths", [])
@@ -144,6 +144,9 @@ def extract_profile_from_resume(resume_text: str) -> dict:
         return parsed_data
 
     except Exception as e:
-        print(f"[GPT-4o-Mini] extract_profile_from_resume error: {e}")
+        print(
+            f"[GPT-4o-Mini] Resume profile extraction failed "
+            f"({type(e).__name__}); using fallback profile."
+        )
         return FALLBACK
 

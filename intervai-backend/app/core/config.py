@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     ALGORITHM: str  = "HS256"
     # Token lifetime in minutes  (default 7 days)
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
     # ── OpenAI ────────────────────────────────────────────────────────────────
     OPENAI_API_KEY: str = ""           # OpenRouter key (sk-or-v1-...) for GPT-4o

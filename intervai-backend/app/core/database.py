@@ -12,6 +12,20 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
+
+def register_models() -> None:
+    """Import all SQLAlchemy models so Base.metadata is complete."""
+    from app.models import (
+        user,
+        auth,
+        interview,
+        coding,
+        evaluation,
+        resume,
+        integrity,
+    )
+
+
 def get_db():
     db = SessionLocal()
     try:

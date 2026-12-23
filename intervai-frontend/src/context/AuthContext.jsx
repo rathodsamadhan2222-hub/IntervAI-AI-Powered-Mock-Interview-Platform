@@ -94,7 +94,6 @@ export function AuthProvider({ children }) {
   // ── Listen for forced logout dispatched by api.js when refresh fails ───────
   useEffect(() => {
     const handleForcedLogout = () => {
-      svcLogout();
       dispatch({ type: 'LOGOUT' });
       // api.js already shows 'session expired' toast — just dispatch state
     };
@@ -145,9 +144,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   // ── logout ────────────────────────────────────────────────────────────────
-  const logout = useCallback(() => {
-    svcLogout();                          // clears localStorage tokens
+  const logout = useCallback(async () => {
     dispatch({ type: 'LOGOUT' });
+    try {
+      await svcLogout();
+    } catch {
+      toastInfo('You are signed out, but server-side session revocation could not be confirmed.');
+    }
   }, []);
 
   // ── updateUser ────────────────────────────────────────────────────────────

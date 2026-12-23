@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from uuid import uuid4
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, status
@@ -16,16 +17,63 @@ def hash_password(password: str) -> str:
 def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
-def create_access_token(data: dict) -> str:
-    to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
+def _create_token(data: dict, token_type: str, expires_delta: timedelta, **claims) -> str:
+    now = datetime.utcnow()
+    to_encode = {
+        **data,
+        "sub": str(data.get("sub", "")),
+        "type": token_type,
+        "iat": now,
+        "exp": now + expires_delta,
+        "jti": str(uuid4()),
+        **claims,
+    }
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
-def decode_token(token: str) -> dict:
+
+def create_access_token(data: dict) -> str:
+    return _create_token(
+        data,
+        "access",
+        timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+
+
+def create_refresh_token(data: dict, family_id: str | None = None) -> str:
+    return _create_token(
+        data,
+        "refresh",
+        timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+        family_id=family_id or str(uuid4()),
+    )
+
+
+def decode_token(token: str, expected_type: str | None = None) -> dict | None:
     try:
-        return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-    except JWTError:
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+            options={"require_exp": True},
+        )
+        subject = payload.get("sub")
+        if (
+            not isinstance(subject, str)
+            or not subject.isdecimal()
+            or int(subject) < 1
+            or not isinstance(payload.get("iat"), (int, float))
+            or isinstance(payload.get("iat"), bool)
+            or not isinstance(payload.get("jti"), str)
+            or not payload["jti"]
+            or payload.get("type") not in {"access", "refresh"}
+        ):
+            return None
+        if payload["type"] == "refresh" and not isinstance(payload.get("family_id"), str):
+            return None
+        if expected_type is not None and payload["type"] != expected_type:
+            return None
+        return payload
+    except (JWTError, TypeError, ValueError):
         return None
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
@@ -35,13 +83,10 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    payload = decode_token(token)
+    payload = decode_token(token, expected_type="access")
     if payload is None:
         raise credentials_exception
-    user_id: int = payload.get("sub")
-    if user_id is None:
-        raise credentials_exception
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    user = db.query(User).filter(User.id == int(payload["sub"])).first()
     if user is None:
         raise credentials_exception
     return user

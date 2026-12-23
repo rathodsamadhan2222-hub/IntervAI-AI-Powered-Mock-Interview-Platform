@@ -8,13 +8,21 @@
  *   POST /auth/register  { name, email, password } → TokenResponse
  *   POST /auth/login     form-data { username, password } → TokenResponse
  *   GET  /auth/me        → UserResponse
- *   POST /auth/refresh   { refresh_token } → TokenResponse  (optional — backend may not implement)
+ *   POST /auth/refresh   { refresh_token } → TokenResponse
+ *   POST /auth/logout    { refresh_token } → 204
  *
- * TokenResponse : { access_token: string, token_type: "bearer", refresh_token?: string }
+ * TokenResponse : { access_token: string, refresh_token: string, token_type: "bearer" }
  * UserResponse  : { id, name, email, role, created_at }
  */
 
 import api, { tokenStore, normaliseError } from './api';
+
+function storeTokenPair(data) {
+  if (typeof data?.access_token !== 'string' || typeof data?.refresh_token !== 'string') {
+    throw new Error('Authentication response did not include both required tokens.');
+  }
+  tokenStore.setTokens(data.access_token, data.refresh_token);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // register
@@ -22,8 +30,7 @@ import api, { tokenStore, normaliseError } from './api';
 export async function register({ name, email, password }) {
   try {
     const res = await api.post('/auth/register', { name, email, password });
-    tokenStore.setAccess(res.data.access_token);
-    if (res.data.refresh_token) tokenStore.setRefresh(res.data.refresh_token);
+    storeTokenPair(res.data);
     return res.data;
   } catch (err) {
     throw normaliseError(err);
@@ -42,8 +49,7 @@ export async function login(email, password) {
       new URLSearchParams({ username: email, password }),
       { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
     );
-    tokenStore.setAccess(res.data.access_token);
-    if (res.data.refresh_token) tokenStore.setRefresh(res.data.refresh_token);
+    storeTokenPair(res.data);
     return res.data;
   } catch (err) {
     throw normaliseError(err);
@@ -56,8 +62,7 @@ export async function login(email, password) {
 export async function googleAuth(idToken) {
   try {
     const res = await api.post('/auth/google', { id_token: idToken });
-    tokenStore.setAccess(res.data.access_token);
-    if (res.data.refresh_token) tokenStore.setRefresh(res.data.refresh_token);
+    storeTokenPair(res.data);
     return res.data;
   } catch (err) {
     throw normaliseError(err);
@@ -77,10 +82,17 @@ export async function getMe() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// logout  — local only; backend uses stateless JWT so no server call needed
+// logout — clear local state immediately, then revoke the refresh-token family
 // ─────────────────────────────────────────────────────────────────────────────
-export function logout() {
+export async function logout() {
+  const refreshToken = tokenStore.getRefresh();
   tokenStore.clear();
+  if (!refreshToken) return;
+  try {
+    await api.post('/auth/logout', { refresh_token: refreshToken });
+  } catch (err) {
+    throw normaliseError(err);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

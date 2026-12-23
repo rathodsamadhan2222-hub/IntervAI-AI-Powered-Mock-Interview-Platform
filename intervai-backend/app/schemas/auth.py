@@ -16,6 +16,7 @@ class GoogleAuthRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
     # Included so the frontend can show the avatar immediately after login
     user: Optional["UserResponse"] = None

@@ -31,10 +31,12 @@ python -c "import secrets; print(secrets.token_hex(32))"
 ### 3. Install & Run
 ```bash
 pip install -r requirements.txt
+python -m alembic -c alembic.ini upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-Tables are created automatically on first run.
+Apply migrations explicitly before starting the backend. Application startup
+does not create tables or modify the schema.
 
 ### 4. Create Admin User
 After first run, update a user's role directly in MySQL:

@@ -45,10 +45,10 @@ async def verify_google_token(id_token: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.get(url)
-    except httpx.RequestError as exc:
+    except httpx.RequestError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Failed to reach Google authentication servers: {exc}",
+            detail="Failed to reach Google authentication servers.",
         )
 
     if response.status_code != 200:

@@ -1,8 +1,20 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import hashlib
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.security import hash_password, verify_password, create_access_token, get_current_user
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    get_current_user,
+    hash_password,
+    verify_password,
+)
+from app.models.auth import AuthRefreshToken
 from app.models.user import User
 from app.schemas.auth import RegisterRequest, TokenResponse, UserResponse, GoogleAuthRequest
 from app.services.google_auth_service import verify_google_token, get_or_create_google_user
@@ -10,6 +22,53 @@ from pydantic import BaseModel
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+def _token_hash(jti: str) -> str:
+    return hashlib.sha256(jti.encode("utf-8")).hexdigest()
+
+
+def _issue_token_pair(
+    db: Session,
+    user: User,
+    family_id: str | None = None,
+    commit: bool = True,
+) -> TokenResponse:
+    claims = {"sub": str(user.id)}
+    access_token = create_access_token(claims)
+    refresh_token = create_refresh_token(claims, family_id=family_id)
+    refresh_claims = decode_token(refresh_token, expected_type="refresh")
+    if refresh_claims is None:
+        raise RuntimeError("Generated refresh token failed validation")
+
+    refresh_expiry = datetime.fromtimestamp(refresh_claims["exp"], tz=timezone.utc).replace(tzinfo=None)
+    db.add(
+        AuthRefreshToken(
+            user_id=user.id,
+            jti_hash=_token_hash(refresh_claims["jti"]),
+            family_id=refresh_claims["family_id"],
+            expires_at=refresh_expiry,
+        )
+    )
+    if commit:
+        db.commit()
+    return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+
+
+def _revoke_family(db: Session, family_id: str) -> None:
+    db.query(AuthRefreshToken).filter(
+        AuthRefreshToken.family_id == family_id,
+        AuthRefreshToken.revoked_at.is_(None),
+    ).update({AuthRefreshToken.revoked_at: datetime.utcnow()}, synchronize_session=False)
+    db.commit()
+
+
+def _unauthorized_refresh() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired refresh token",
+    )
+
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -22,13 +81,10 @@ async def google_login(data: GoogleAuthRequest, db: Session = Depends(get_db)):
     """
     google_payload = await verify_google_token(data.id_token)
     user = get_or_create_google_user(db, google_payload)
-    
-    # Generate the local JWT access token
-    token = create_access_token({"sub": str(user.id)})
-    
-    # Return token response along with user details
+    token_response = _issue_token_pair(db, user)
     user_response = UserResponse.from_orm(user)
-    return TokenResponse(access_token=token, user=user_response)
+    token_response.user = user_response
+    return token_response
 
 
 @router.post("/register", response_model=TokenResponse)
@@ -44,8 +100,7 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
-    token = create_access_token({"sub": str(user.id)})
-    return TokenResponse(access_token=token)
+    return _issue_token_pair(db, user)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -56,8 +111,7 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
-    token = create_access_token({"sub": str(user.id)})
-    return TokenResponse(access_token=token)
+    return _issue_token_pair(db, user)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -70,31 +124,69 @@ def refresh_token(
     payload: RefreshRequest,
     db: Session = Depends(get_db),
 ):
-    """
-    Accepts { refresh_token: str } and issues a new access token.
-    The refresh token is the previous access token (stateless JWT strategy).
-    For a production app, use a separate long-lived refresh token with a
-    revocation list — this implementation reuses the JWT for simplicity.
-    """
-    from fastapi import HTTPException, status as http_status
-    from app.core.security import decode_token
+    token_data = decode_token(payload.refresh_token, expected_type="refresh")
+    if token_data is None:
+        raise _unauthorized_refresh()
 
-    rt = payload.refresh_token
-    token_data = decode_token(rt)
-    if not token_data:
-        raise HTTPException(
-            status_code=http_status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token",
+    old_hash = _token_hash(token_data["jti"])
+    record = (
+        db.query(AuthRefreshToken)
+        .filter(AuthRefreshToken.jti_hash == old_hash)
+        .with_for_update()
+        .first()
+    )
+    if record is None:
+        raise _unauthorized_refresh()
+
+    if record.family_id != token_data["family_id"] or record.user_id != int(token_data["sub"]):
+        raise _unauthorized_refresh()
+    if record.revoked_at is not None:
+        if record.replaced_by_jti_hash:
+            _revoke_family(db, record.family_id)
+        raise _unauthorized_refresh()
+    if record.expires_at <= datetime.utcnow():
+        raise _unauthorized_refresh()
+
+    user = db.query(User).filter(User.id == record.user_id).first()
+    if user is None:
+        raise _unauthorized_refresh()
+
+    next_response = _issue_token_pair(db, user, family_id=record.family_id, commit=False)
+    next_claims = decode_token(next_response.refresh_token, expected_type="refresh")
+    if next_claims is None:
+        raise RuntimeError("Generated refresh token failed validation")
+    next_hash = _token_hash(next_claims["jti"])
+    consumed = db.execute(
+        update(AuthRefreshToken)
+        .where(
+            AuthRefreshToken.id == record.id,
+            AuthRefreshToken.revoked_at.is_(None),
         )
+        .values(revoked_at=datetime.utcnow(), replaced_by_jti_hash=next_hash)
+    )
+    if consumed.rowcount != 1:
+        db.rollback()
+        raise _unauthorized_refresh()
+    db.commit()
+    return next_response
 
-    user_id = token_data.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Invalid token payload")
 
-    from app.models.user import User as UserModel
-    user = db.query(UserModel).filter(UserModel.id == int(user_id)).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="User not found")
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(payload: RefreshRequest, db: Session = Depends(get_db)):
+    token_data = decode_token(payload.refresh_token, expected_type="refresh")
+    if token_data is None:
+        raise _unauthorized_refresh()
 
-    new_access = create_access_token({"sub": str(user.id)})
-    return TokenResponse(access_token=new_access)
+    record = (
+        db.query(AuthRefreshToken)
+        .filter(AuthRefreshToken.jti_hash == _token_hash(token_data["jti"]))
+        .with_for_update()
+        .first()
+    )
+    if record is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    if record.family_id != token_data["family_id"] or record.user_id != int(token_data["sub"]):
+        raise _unauthorized_refresh()
+
+    _revoke_family(db, record.family_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

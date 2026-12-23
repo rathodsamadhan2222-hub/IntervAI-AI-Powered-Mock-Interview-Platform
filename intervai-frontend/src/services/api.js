@@ -7,7 +7,7 @@
  *
  * Features:
  *   • JWT Bearer token injected on every request
- *   • Silent access-token refresh via POST /auth/refresh (queued)
+ *   • Silent access-token refresh via POST /auth/refresh (shared in-flight request)
  *   • Toast notifications for network errors, session expiry, 403, 429, 5xx
  *   • Dispatches "auth:logout" event when refresh fails → AuthContext handles redirect
  *   • Normalised error objects { message, status, detail, isApiError }
@@ -16,6 +16,7 @@
 
 import axios from 'axios';
 import toast  from 'react-hot-toast';
+import { createRefreshCoordinator, formatApiDebugEvent } from './authSession';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Environment variables  (all read via import.meta.env — never process.env)
@@ -31,9 +32,18 @@ const DEBUG_API        = import.meta.env.VITE_DEBUG_API === 'true';
 // ─────────────────────────────────────────────────────────────────────────────
 const log = DEBUG_API
   ? {
-      request  : (cfg)  => console.log(`[${APP_NAME} API →] ${cfg.method?.toUpperCase()} ${cfg.url}`, cfg.data ?? ''),
-      response : (res)  => console.log(`[${APP_NAME} API ←] ${res.status} ${res.config.url}`, res.data),
-      error    : (err)  => console.error(`[${APP_NAME} API ✗]`, err.config?.url, err.message, err.response?.data ?? ''),
+      request  : (cfg)  => console.log(formatApiDebugEvent({ kind: `${APP_NAME} API →`, method: cfg.method, url: cfg.url })),
+      response : (res)  => console.log(formatApiDebugEvent({
+        kind: `${APP_NAME} API ←`,
+        url: res.config.url,
+        status: res.status,
+        duration: res._ms,
+      })),
+      error    : (err)  => console.error(formatApiDebugEvent({
+        kind: `${APP_NAME} API ✗`,
+        url: err.config?.url,
+        status: err.response?.status ?? 'network',
+      })),
     }
   : { request: () => {}, response: () => {}, error: () => {} };
 
@@ -54,7 +64,7 @@ export const tokenStore = {
   setRefresh : (t)     => localStorage.setItem(REFRESH_KEY, t),
   setTokens  : (a, r)  => {
     localStorage.setItem(TOKEN_KEY, a);
-    if (r) localStorage.setItem(REFRESH_KEY, r);
+    localStorage.setItem(REFRESH_KEY, r);
   },
   clear: () => {
     localStorage.removeItem(TOKEN_KEY);
@@ -87,26 +97,26 @@ api.interceptors.request.use(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Refresh-queue support
+// Shared refresh request for concurrent unauthorized API requests
 // ─────────────────────────────────────────────────────────────────────────────
-let _isRefreshing = false;
-let _queue        = [];
-
-const processQueue = (err, token = null) => {
-  _queue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve(token)));
-  _queue = [];
-};
-
-const attemptRefresh = async () => {
-  const rt = tokenStore.getRefresh();
-  if (!rt) throw new Error('No refresh token');
-  // Use a plain axios call (not the intercepted instance) to avoid recursion
-  const refreshBase = import.meta.env.VITE_API_URL || '';
-  const res = await axios.post(`${refreshBase}/auth/refresh`, { refresh_token: rt });
-  const { access_token, refresh_token } = res.data;
-  tokenStore.setTokens(access_token, refresh_token ?? null);
-  return access_token;
-};
+const refreshAfterUnauthorized = createRefreshCoordinator({
+  getAccess: tokenStore.getAccess,
+  getRefresh: tokenStore.getRefresh,
+  setTokens: tokenStore.setTokens,
+  requestRefresh: async (refreshToken) => {
+    const refreshBase = import.meta.env.VITE_API_URL || '';
+    const response = await axios.post(`${refreshBase}/auth/refresh`, { refresh_token: refreshToken });
+    return response.data;
+  },
+  onFailure: () => {
+    tokenStore.clear();
+    toast.error('Your session expired. Please log in again.', {
+      id: 'session-expired',
+      duration: 5000,
+    });
+    window.dispatchEvent(new Event('auth:logout'));
+  },
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RESPONSE interceptor — refresh, global toasts, error normalisation
@@ -142,37 +152,24 @@ api.interceptors.response.use(
 
     // ── 401 — attempt silent token refresh ──────────────────────────────────
     const onAuthPage = PUBLIC_PATHS.includes(window.location.pathname);
-    const isAuthUrl  = original?.url?.includes('/auth/');
+    const isAuthUrl  = /^\/auth\/(login|register|google|refresh|logout)(?:[/?]|$)/.test(original?.url ?? '');
 
     if (status === 401 && !original._retry && !isAuthUrl && !onAuthPage) {
-      if (_isRefreshing) {
-        return new Promise((resolve, reject) => {
-          _queue.push({ resolve, reject });
-        }).then((newToken) => {
-          original.headers.Authorization = `Bearer ${newToken}`;
-          return api(original);
-        });
+      original._retry = true;
+      const currentToken = tokenStore.getAccess();
+      const sentToken = original.headers?.Authorization?.replace(/^Bearer\s+/i, '');
+
+      if (currentToken && sentToken && currentToken !== sentToken) {
+        original.headers.Authorization = `Bearer ${currentToken}`;
+        return api(original);
       }
 
-      original._retry = true;
-      _isRefreshing   = true;
-
       try {
-        const newToken = await attemptRefresh();
-        processQueue(null, newToken);
+        const newToken = await refreshAfterUnauthorized(sentToken);
         original.headers.Authorization = `Bearer ${newToken}`;
         return api(original);
       } catch (refreshErr) {
-        processQueue(refreshErr, null);
-        tokenStore.clear();
-        toast.error('Your session expired. Please log in again.', {
-          id      : 'session-expired',
-          duration: 5000,
-        });
-        window.dispatchEvent(new Event('auth:logout'));
         return Promise.reject(normaliseError(refreshErr));
-      } finally {
-        _isRefreshing = false;
       }
     }
 

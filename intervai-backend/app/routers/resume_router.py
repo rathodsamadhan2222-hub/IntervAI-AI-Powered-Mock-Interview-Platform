@@ -127,11 +127,11 @@ async def upload_resume(
         profile = process_and_save_resume(db, current_user.id, filename, file_bytes)
         return _serialize_profile(profile)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        print(f"[Resume Upload] Processing rejected: {type(e).__name__}")
+        raise HTTPException(status_code=400, detail="Resume could not be processed.")
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Failed to process resume: {str(e)}")
+        print(f"[Resume Upload] Processing failed: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Failed to process resume.")
 
 
 @router.get("/profile", response_model=ResumeProfileResponse)
@@ -157,7 +157,10 @@ def update_profile(
         profile = update_user_resume_profile(db, current_user.id, data.dict(exclude_unset=True))
         return _serialize_profile(profile)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(
+            status_code=404,
+            detail="No resume profile found. Please upload a resume first.",
+        )
 
 
 @router.post("/interview/create")

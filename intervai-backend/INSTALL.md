@@ -29,7 +29,10 @@ cp .env.example .env
 # Generate SECRET_KEY:
 python -c "import secrets; print(secrets.token_hex(32))"
 
-# 4. Run server (tables created automatically on first start)
+# 4. Apply database migrations explicitly
+python -m alembic -c alembic.ini upgrade head
+
+# 5. Run server
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # API docs (development only):
@@ -49,6 +52,8 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | `ENVIRONMENT` | No | `development` or `production` |
 
 > **Note:** `/docs` and `/redoc` are hidden when `ENVIRONMENT=production`.
+> Apply migrations before starting the backend. Application startup does not
+> create tables or modify the schema.
 
 ## Create admin user
 After registering your account via the frontend:

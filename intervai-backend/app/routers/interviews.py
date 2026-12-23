@@ -257,14 +257,16 @@ def submit_answer_text(
     if not question:
         raise HTTPException(status_code=400, detail="No pending question")
 
-    print(f"[SCORE] Q: {question.question_text[:60]}...")
-    print(f"[SCORE] Transcript ({len(data.transcript)} chars): {data.transcript[:80]}...")
+    print(
+        f"[SCORE] Starting answer scoring for question_id={question.id} "
+        f"transcript_length={len(data.transcript)}"
+    )
 
     try:
         result = score_answer(question.question_text, data.transcript, session.domain)
     except Exception as e:
-        print(f"[SCORE] ERROR in score_answer: {type(e).__name__}: {e}")
-        raise HTTPException(status_code=500, detail=f"AI scoring failed: {str(e)}")
+        print(f"[SCORE] ERROR in score_answer: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="AI scoring failed")
 
     answer = Answer(
         question_id         = question.id,
