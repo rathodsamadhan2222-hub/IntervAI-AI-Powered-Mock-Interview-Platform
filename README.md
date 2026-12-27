@@ -347,7 +347,6 @@ A deployed live demonstration URL is not currently documented.
 - MySQL integration tests are opt-in and were skipped in the latest recorded default test run; run them against a dedicated disposable test database before relying on those integration guarantees.
 - Local lint, unit tests, and build checks do not replace end-to-end browser testing or production deployment verification.
 - Camera, face-detection, and speech-recognition capabilities depend on browser permissions, device availability, and browser support.
-- No deployed production demo URL is currently provided in this repository.
 
 ## Project Status and Author
 
