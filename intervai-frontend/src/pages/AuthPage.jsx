@@ -1,11 +1,21 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, Mail, Lock, User, Eye, EyeOff, ArrowRight, Zap, CheckCircle, AlertCircle, Sparkles, ChevronLeft } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import {
+  Mail,
+  Lock,
+  User,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  AlertCircle,
+  FileText,
+  Mic,
+  Code2,
+  ChevronLeft,
+} from 'lucide-react';
+import { useAuth } from '../context/authContext';
 import { useToast } from '../hooks/useToast';
-import GlassPanel from '../components/GlassPanel';
-import CustomCursor from '../components/CustomCursor';
 import GoogleButton from '../components/GoogleButton';
 
 function validateLogin({ email, password }) {
@@ -32,7 +42,7 @@ function Field({ label, name, type = 'text', value, onChange, placeholder, icon:
   const isPassword = type === 'password';
   return (
     <div className="space-y-2">
-      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">{label}</label>
+      <label className="block text-xs font-medium text-slate-600">{label}</label>
       <div className="relative group">
         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">
           <Icon size={18} />
@@ -42,7 +52,7 @@ function Field({ label, name, type = 'text', value, onChange, placeholder, icon:
           value={value} onChange={onChange}
           placeholder={placeholder} required
           data-testid={`${name}-input`}
-          className={`w-full pl-12 pr-12 py-4 bg-white border rounded-2xl text-sm font-medium transition-all duration-300
+          className={`w-full pl-12 pr-12 py-4 bg-white border rounded-lg text-sm font-medium transition-colors
             focus:outline-none focus:ring-4 focus:ring-primary/5
             ${error ? 'border-red-200 focus:border-red-300' : 'border-slate-100 focus:border-primary/30 shadow-sm'}
           `}
@@ -110,7 +120,7 @@ export default function AuthPage({ mode = 'login' }) {
     try {
       if (isLogin) {
         await login(form.email, form.password);
-        toast.success("Welcome back!");
+        toast.success('Signed in successfully.');
       } else {
         await register({ name: form.name.trim(), email: form.email, password: form.password });
         toast.success("Account created successfully!");
@@ -123,58 +133,33 @@ export default function AuthPage({ mode = 'login' }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-surface font-sans overflow-hidden">
-      <CustomCursor />
+    <div className="min-h-screen flex bg-slate-50 font-sans">
       
-      {/* Visual Side */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center p-20 bg-gradient-premium">
-        <div className="absolute inset-0 bg-mesh-premium opacity-30" />
-        
-        <div className="relative space-y-12 text-white z-10">
-          <Link to="/" className="inline-flex items-center gap-3">
-            <div className="w-12 h-12 bg-white/20 backdrop-blur-xl rounded-2xl flex items-center justify-center border border-white/20">
-              <Sparkles className="text-white w-7 h-7" />
-            </div>
-            <span className="text-3xl font-display font-bold tracking-tighter">IntervAI</span>
-          </Link>
-          
-          <div className="space-y-6 max-w-lg">
-            <h1 className="text-6xl font-display font-black leading-[0.9] tracking-tighter">
-              The future of <br /> career prep is <br /> <span className="text-white/60">spatial.</span>
-            </h1>
-            <p className="text-lg font-medium text-white/70 leading-relaxed">
-              Join the next generation of software engineers preparing for top-tier roles with AI-driven depth analysis.
-            </p>
-          </div>
-          
-          <div className="flex gap-12">
-            {[
-              { label: 'Users', val: '10k+' },
-              { label: 'Interviews', val: '50k+' },
-              { label: 'Rating', val: '4.9/5' },
-            ].map(s => (
-              <div key={s.label}>
-                <p className="text-3xl font-black">{s.val}</p>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50">{s.label}</p>
-              </div>
-            ))}
+      {/* Product context */}
+      <aside className="hidden min-h-screen w-[46%] flex-col justify-between bg-[#172A3B] p-12 text-white lg:flex xl:p-16">
+        <Link to="/" className="text-xl font-semibold tracking-tight text-white">IntervAI</Link>
+        <div className="max-w-lg space-y-6">
+          <p className="font-mono text-xs text-slate-300">INTERVIEW PRACTICE WORKSPACE</p>
+          <h1 className="text-5xl font-semibold leading-[1.08] tracking-tight">Prepare for the technical interview, not just the questions</h1>
+          <p className="max-w-md text-base leading-7 text-slate-300">Practice spoken answers, work through coding problems, and review the feedback recorded in each session.</p>
+          <div className="space-y-4 border-t border-white/15 pt-6">
+            <div className="flex items-center gap-3 text-sm text-slate-200"><FileText size={18} className="text-slate-300" /> Resume-based preparation</div>
+            <div className="flex items-center gap-3 text-sm text-slate-200"><Mic size={18} className="text-slate-300" /> Live spoken interviews</div>
+            <div className="flex items-center gap-3 text-sm text-slate-200"><Code2 size={18} className="text-slate-300" /> Coding assessments</div>
           </div>
         </div>
-        
-        {/* Ambient shapes */}
-        <div className="absolute -bottom-20 -left-20 w-96 h-96 bg-primary/20 blur-[100px] rounded-full animate-float" />
-        <div className="absolute -top-20 -right-20 w-96 h-96 bg-secondary/20 blur-[100px] rounded-full animate-float" style={{ animationDelay: '-3s' }} />
-      </div>
+        <p className="text-xs text-slate-400">A structured place to practise and track your interview work</p>
+      </aside>
 
       {/* Form Side */}
-      <div className="w-full lg:w-1/2 flex flex-col items-center justify-center p-8 md:p-24 relative">
-        <div className="w-full max-w-md space-y-10">
+      <div className="flex w-full flex-col items-center justify-center px-6 py-12 sm:px-10 lg:w-[54%] lg:px-16">
+        <div className="w-full max-w-md space-y-8">
           <div className="space-y-4">
-            <h2 className="text-4xl font-display font-bold text-slate-900 tracking-tight">
-              {isLogin ? "Welcome back" : "Create an account"}
+            <h2 className="text-3xl font-semibold text-slate-900 tracking-tight">
+              {isLogin ? "Sign in" : "Create your account"}
             </h2>
             <p className="text-slate-500 font-medium">
-              {isLogin ? "Sign in to continue your spatial prep sessions." : "Start your journey towards your dream role today."}
+              {isLogin ? "Continue to your interview workspace." : "Create an account to start practising."}
             </p>
           </div>
 
@@ -182,12 +167,12 @@ export default function AuthPage({ mode = 'login' }) {
             <AnimatePresence mode="wait">
               {!isLogin && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-                  <Field label="Full Name" name="name" value={form.name} onChange={handleChange} placeholder="Samadhan Patil" icon={User} error={fieldErrors.name} />
+                  <Field label="Full Name" name="name" value={form.name} onChange={handleChange} placeholder="Your full name" icon={User} error={fieldErrors.name} />
                 </motion.div>
               )}
             </AnimatePresence>
             
-            <Field label="Email Address" name="email" type="email" value={form.email} onChange={handleChange} placeholder="sam@interv.ai" icon={Mail} error={fieldErrors.email} />
+            <Field label="Email Address" name="email" type="email" value={form.email} onChange={handleChange} placeholder="you@example.com" icon={Mail} error={fieldErrors.email} />
             <Field label="Password" name="password" type="password" value={form.password} onChange={handleChange} placeholder="••••••••" icon={Lock} error={fieldErrors.password} />
             
             <AnimatePresence mode="wait">
@@ -202,7 +187,7 @@ export default function AuthPage({ mode = 'login' }) {
               type="submit" 
               disabled={submitting}
               data-testid={isLogin ? 'login-button' : 'register-button'}
-              className="w-full btn-primary py-5 text-lg shadow-glow-primary rounded-2xl group relative overflow-hidden"
+              className="w-full btn-primary py-3.5 text-sm rounded-lg group relative overflow-hidden"
             >
               <span className="relative z-10 flex items-center justify-center gap-3">
                 {submitting ? "Processing..." : (isLogin ? "Sign In" : "Get Started")}
@@ -215,7 +200,7 @@ export default function AuthPage({ mode = 'login' }) {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-slate-100"></div>
             </div>
-            <span className="relative px-4 text-[10px] font-black text-slate-400 bg-white uppercase tracking-widest">
+            <span className="relative px-4 text-xs font-medium text-slate-500 bg-white">
               Or continue with
             </span>
           </div>
@@ -238,7 +223,7 @@ export default function AuthPage({ mode = 'login' }) {
             
             <div className="flex items-center gap-4 py-2">
               <div className="flex-1 h-[1px] bg-slate-100" />
-              <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Premium Platform</span>
+              <span className="text-xs font-medium text-slate-400">Interview practice workspace</span>
               <div className="flex-1 h-[1px] bg-slate-100" />
             </div>
             

@@ -1,37 +1,32 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-
-export default function GlassPanel({ 
-  children, 
-  className = "", 
-  variant = "default", // "default", "spatial", "accent", "flat"
-  hoverEffect = true,
+export default function GlassPanel({
+  children,
+  className = '',
+  variant = 'default',
   animate = true,
-  delay = 0,
-  ...props 
+  ...props
 }) {
-  const baseVariants = {
-    default: "glass rounded-premium-md",
-    spatial: "glass-spatial",
-    accent: "glass border-primary/20 shadow-glow-primary rounded-premium-lg",
-    flat: "bg-white border border-border-subtle shadow-premium-sm rounded-premium-md"
+  const variants = {
+    default: 'bg-white border border-slate-200 rounded-2xl',
+    spatial: 'bg-white border border-slate-200 rounded-2xl',
+    accent: 'bg-white border border-primary/20 rounded-2xl',
+    flat: 'bg-white border border-slate-200 rounded-2xl',
   };
 
-  const animationProps = animate ? {
-    initial: { opacity: 0, y: 20 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true },
-    transition: { duration: 0.6, delay, ease: [0.65, 0, 0.35, 1] }
-  } : {};
+  // Prevent component-only props from reaching the HTML element.
+  const domProps = Object.fromEntries(
+    Object.entries(props).filter(
+      ([key]) => key !== 'hoverEffect' && key !== 'delay'
+    )
+  );
 
   return (
-    <motion.div
-      {...animationProps}
-      whileHover={hoverEffect ? { y: -4, shadow: "0 20px 40px rgba(0,0,0,0.1)" } : {}}
-      className={`${baseVariants[variant]} ${className}`}
-      {...props}
+    <div
+      data-panel-variant={variant}
+      data-animate={animate ? 'subtle' : 'none'}
+      className={`${variants[variant] || variants.default} shadow-sm ${className}`}
+      {...domProps}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

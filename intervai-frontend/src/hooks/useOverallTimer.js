@@ -85,8 +85,15 @@ export default function useOverallTimer({
   useEffect(() => {
     if (startedAt) {
       console.log(`[useOverallTimer] startedAt changed to ${startedAt}. Starting timer interval...`);
-      updateTimer();
+      const initialTick = setTimeout(updateTimer, 0);
       timerRef.current = setInterval(updateTimer, 500);
+      return () => {
+        clearTimeout(initialTick);
+        if (timerRef.current) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+      };
     } else {
       console.log("[useOverallTimer] startedAt is falsy. Interval not started.");
     }
@@ -95,6 +102,7 @@ export default function useOverallTimer({
       if (timerRef.current) {
         console.log("[useOverallTimer] Cleaning up timer interval.");
         clearInterval(timerRef.current);
+        timerRef.current = null;
       }
     };
   }, [startedAt, updateTimer]);

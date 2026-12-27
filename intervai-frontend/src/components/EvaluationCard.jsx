@@ -18,7 +18,7 @@
  *   • Smooth entry animation via framer-motion
  */
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckCircle, XCircle, Lightbulb, MessageSquare, Star,
@@ -43,27 +43,15 @@ const DEFAULT_GRADE_STYLE = { bg: 'bg-gray-100', text: 'text-gray-600', ring: '#
 
 // ── Category definitions ──────────────────────────────────────────────────────
 const CATEGORIES = [
-  { key: 'technical_accuracy',    label: 'Technical Accuracy',  color: '#10B981', weight: '50%' },
-  { key: 'problem_solving',       label: 'Problem Solving',     color: '#4F46E5', weight: '20%' },
-  { key: 'answer_structure',      label: 'Answer Structure',    color: '#7C3AED', weight: '15%' },
-  { key: 'real_world_knowledge',  label: 'Real-world Knowledge',color: '#F59E0B', weight: '15%' },
+  { key: 'technical_accuracy',    label: 'Technical accuracy',  color: '#315A7D', weight: '50%' },
+  { key: 'problem_solving',       label: 'Problem solving',     color: '#315A7D', weight: '20%' },
+  { key: 'answer_structure',      label: 'Answer structure',    color: '#315A7D', weight: '15%' },
+  { key: 'real_world_knowledge',  label: 'Real-world knowledge',color: '#315A7D', weight: '15%' },
 ];
 
 // ── Animated counting number ──────────────────────────────────────────────────
-function CountUp({ target, duration = 1200, suffix = '' }) {
-  const [current, setCurrent] = useState(0);
-  useEffect(() => {
-    const start = performance.now();
-    const tick = (now) => {
-      const elapsed = now - start;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3); // ease-out-cubic
-      setCurrent(Math.round(eased * target));
-      if (progress < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }, [target, duration]);
-  return <>{current}{suffix}</>;
+function CountUp({ target, suffix = '' }) {
+  return <>{target}{suffix}</>;
 }
 
 // ── Large circular score indicator ───────────────────────────────────────────
@@ -71,7 +59,10 @@ function ScoreCircle({ score, grade, dark = false }) {
   const style = GRADE_STYLES[grade] || DEFAULT_GRADE_STYLE;
   const radius = 54;
   const circ   = 2 * Math.PI * radius;
-  const pct    = Math.min(100, Math.max(0, score)) / 100;
+  const numericScore = score != null && Number.isFinite(Number(score))
+    ? Math.max(0, Math.min(100, Number(score)))
+    : null;
+  const pct = numericScore == null ? 0 : numericScore / 100;
 
   return (
     <div className="relative flex items-center justify-center">
@@ -92,10 +83,10 @@ function ScoreCircle({ score, grade, dark = false }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`font-display text-4xl font-black leading-none ${dark ? 'text-white' : 'text-slate-900'}`}>
-          <CountUp target={Math.round(score)} duration={1200} />
+        <span className={`font-display text-4xl font-semibold leading-none tabular-nums ${dark ? 'text-white' : 'text-slate-900'}`}>
+          {numericScore == null ? '—' : <CountUp target={Math.round(numericScore)} />}
         </span>
-        <span className={`text-xs font-medium ${dark ? 'text-white/40' : 'text-slate-400'}`}>/ 100</span>
+        <span className={`text-xs font-medium ${dark ? 'text-white/50' : 'text-slate-500'}`}>{numericScore == null ? 'Score unavailable' : '/ 100'}</span>
       </div>
     </div>
   );
@@ -103,7 +94,10 @@ function ScoreCircle({ score, grade, dark = false }) {
 
 // ── Category progress bar ─────────────────────────────────────────────────────
 function CategoryBar({ label, value, color, weight, delay = 0, dark = false }) {
-  const pct = (value / 10) * 100;
+  const numericValue = value != null && Number.isFinite(Number(value))
+    ? Math.max(0, Math.min(10, Number(value)))
+    : null;
+  const pct = numericValue == null ? 0 : numericValue * 10;
   return (
     <div>
       <div className="flex justify-between items-center mb-2">
@@ -111,8 +105,8 @@ function CategoryBar({ label, value, color, weight, delay = 0, dark = false }) {
           <span className={`text-sm font-medium ${dark ? 'text-white/80' : 'text-slate-700'}`}>{label}</span>
           <span className={`text-xs px-2 py-0.5 rounded-full ${dark ? 'bg-white/5 border border-white/10 text-white/50' : 'bg-slate-50 text-slate-400'}`}>{weight}</span>
         </div>
-        <span className="text-sm font-bold" style={{ color }}>
-          <CountUp target={Number(value.toFixed(1)) * 10} duration={900 + delay * 100} />/100
+        <span className={`text-sm font-medium tabular-nums ${numericValue == null ? (dark ? 'text-white/50' : 'text-slate-500') : ''}`} style={numericValue == null ? undefined : { color }}>
+          {numericValue == null ? 'Not scored' : `${numericValue.toFixed(1)}/10`}
         </span>
       </div>
       <div className={`h-2.5 rounded-full overflow-hidden ${dark ? 'bg-white/5 border border-white/10' : 'bg-slate-100'}`}>
@@ -152,12 +146,14 @@ function BulletSection({ title, items, icon: Icon, iconColor, bgColor, borderCol
             transition={{ duration: 0.25, ease: 'easeInOut' }}
             className="space-y-3 overflow-hidden text-left"
           >
-            {(items || []).map((point, i) => (
+            {Array.isArray(items) && items.length > 0 ? items.map((point, i) => (
               <li key={i} className={`flex items-start gap-3 text-sm leading-relaxed ${dark ? 'text-white/80' : 'text-slate-700'}`}>
                 <span className={`mt-2 w-1.5 h-1.5 rounded-full shrink-0 ${iconColor.replace('text-', 'bg-')}`} />
                 <span>{point}</span>
               </li>
-            ))}
+            )) : (
+              <li className={`text-sm ${dark ? 'text-white/55' : 'text-slate-500'}`}>No items were returned for this section.</li>
+            )}
           </motion.ul>
         )}
       </AnimatePresence>
@@ -168,15 +164,12 @@ function BulletSection({ title, items, icon: Icon, iconColor, bgColor, borderCol
 // ── Main component ────────────────────────────────────────────────────────────
 export default function EvaluationCard({ evaluation, questionIndex, totalQuestions, onNext, nextLoading, dark = false }) {
   const [showIdeal, setShowIdeal] = useState(false);
+  const similarityValue = evaluation?.similarity_percentage != null && Number.isFinite(Number(evaluation.similarity_percentage))
+    ? Math.max(0, Math.min(100, Number(evaluation.similarity_percentage)))
+    : null;
 
   if (!evaluation) return null;
 
-  const rawGradeStyle = GRADE_STYLES[evaluation.grade] || DEFAULT_GRADE_STYLE;
-  
-  // Custom dark-mode grade badge class overrides
-  const badgeStyleClass = dark 
-    ? `${rawGradeStyle.bg.replace('bg-', 'bg-')}/10 border border-${rawGradeStyle.text.replace('text-', 'border-')}/20 ${rawGradeStyle.text}`
-    : `${rawGradeStyle.bg} ${rawGradeStyle.text}`;
 
   return (
     <motion.div
@@ -197,57 +190,52 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
           <div className="space-y-1">
             <h4 className="font-bold text-sm">Evaluation Reference Unavailable</h4>
             <p className="text-xs opacity-90 leading-relaxed">
-              No expected answer was found for this question in the database. A semantic similarity comparison could not be calculated, and placeholder/fallback values have been applied.
+              An evaluation could not be completed for this answer. Some comparison data may be unavailable.
             </p>
           </div>
         </div>
       )}
 
       {/* ── Hero: Score + Grade ─────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-spatial bg-gradient-premium p-8 text-white shadow-spatial">
-        <div className="absolute inset-0 bg-mesh-premium opacity-20 -z-10" />
-        <div className="absolute top-0 right-0 w-80 h-80 bg-white/10 blur-[80px] -z-10" />
-        
-        <div className="relative z-10 flex flex-col sm:flex-row items-center gap-8">
-          {/* Circular score */}
-          <div className="bg-white/10 backdrop-blur-2xl border border-white/20 rounded-spatial p-4 shrink-0">
-            <ScoreCircle score={evaluation.overall_score} grade={evaluation.grade} dark={true} />
+      <div className={`relative overflow-hidden rounded-2xl border p-6 sm:p-8 ${dark ? 'border-white/10 bg-[#19191b] text-white' : 'border-slate-200 bg-white text-slate-900'}`}>
+        <div className="relative z-10 flex flex-col items-center gap-6 sm:flex-row">
+          <div className={`shrink-0 rounded-xl border p-3 ${dark ? 'border-white/10 bg-white/5' : 'border-slate-200 bg-slate-50'}`}>
+            <ScoreCircle score={evaluation.overall_score} grade={evaluation.grade} dark={dark} />
           </div>
 
-          <div className="flex-1 text-center sm:text-left space-y-4">
-            <p className="text-white/60 text-xs font-bold uppercase tracking-[0.3em]">Evaluation Outcome</p>
-
-            {/* Grade, Recommendation & Classification badges */}
-            <div className="flex flex-wrap items-center gap-3 justify-center sm:justify-start">
-              <span className={`inline-flex items-center gap-2 font-display font-black text-3xl px-6 py-2 rounded-2xl bg-white text-slate-900 shadow-xl`}>
-                <Award size={24} className="text-primary" />
-                {evaluation.grade}
-              </span>
+          <div className="min-w-0 flex-1 space-y-4 text-center sm:text-left">
+            <p className={`text-xs font-medium ${dark ? 'text-white/60' : 'text-slate-500'}`}>Evaluation outcome</p>
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              {evaluation.grade && (
+                <span className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-lg font-semibold ${dark ? 'border-white/10 bg-white/5 text-white' : 'border-slate-200 bg-slate-50 text-slate-900'}`}>
+                  <Award size={18} className="text-primary" /> {evaluation.grade}
+                </span>
+              )}
               {evaluation.answer_classification && (
-                <span className="inline-flex items-center gap-2 font-display font-bold text-xs uppercase tracking-widest px-5 py-3 rounded-2xl bg-white/20 border border-white/20 text-white shadow-xl">
+                <span className={`rounded-lg border px-3 py-2 text-xs font-medium ${dark ? 'border-white/10 bg-white/5 text-white/80' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
                   {evaluation.answer_classification.replace(/_/g, ' ')}
                 </span>
               )}
               {evaluation.hiring_recommendation && (
-                <span className="inline-flex items-center gap-2 font-display font-bold text-xs uppercase tracking-widest px-5 py-3 rounded-2xl bg-white/20 border border-white/20 text-white shadow-xl">
-                  Rec: {evaluation.hiring_recommendation}
+                <span className={`rounded-lg border px-3 py-2 text-xs font-medium ${dark ? 'border-white/10 bg-white/5 text-white/80' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+                  Recommendation: {evaluation.hiring_recommendation}
                 </span>
               )}
             </div>
-
-            {/* Interviewer comment */}
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-              <p className="text-[10px] font-bold text-white/50 uppercase tracking-[0.25em] mb-2.5 flex items-center gap-2">
-                <MessageSquare size={12} className="text-white/70" /> Interviewer Comment
-              </p>
-              <p className="text-sm text-white/90 leading-relaxed font-medium">"{evaluation.interviewer_comment}"</p>
-            </div>
+            {evaluation.interviewer_comment && (
+              <div className={`rounded-xl border p-4 ${dark ? 'border-white/10 bg-white/5' : 'border-slate-200 bg-slate-50'}`}>
+                <p className={`mb-2 flex items-center gap-2 text-xs font-medium ${dark ? 'text-white/60' : 'text-slate-500'}`}>
+                  <MessageSquare size={14} /> Reviewer comment
+                </p>
+                <p className={`text-sm leading-relaxed ${dark ? 'text-white/90' : 'text-slate-700'}`}>{evaluation.interviewer_comment}</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
- 
+
       {/* ── Time Performance ────────────────────────────────────────── */}
-      {evaluation.expected_answer_time && (
+      {Number(evaluation.expected_answer_time) > 0 && (
         <div className={`rounded-spatial p-8 transition-all border duration-300 ${dark ? 'bg-white/5 border-white/10 shadow-spatial' : 'glass-card border-slate-150'}`}>
           <h3 className={`text-xs font-bold uppercase tracking-[0.25em] mb-6 flex items-center gap-2.5 ${dark ? 'text-white/40' : 'text-slate-400'}`}>
             <Clock size={14} className="text-primary" />
@@ -255,29 +243,29 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-1">
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${dark ? 'text-white/40' : 'text-slate-400'}`}>Allocated Time</span>
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${dark ? 'text-white/40' : 'text-slate-400'}`}>Allocated time</span>
               <p className={`text-xl font-bold ${dark ? 'text-white' : 'text-slate-800'}`}>{Math.floor(evaluation.expected_answer_time / 60)}m {evaluation.expected_answer_time % 60}s</p>
             </div>
             <div className="space-y-1">
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${dark ? 'text-white/40' : 'text-slate-400'}`}>Actual Time Used</span>
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${dark ? 'text-white/40' : 'text-slate-400'}`}>Actual time used</span>
               <p className={`text-xl font-bold ${dark ? 'text-white' : 'text-slate-800'}`}>
-                {evaluation.time_spent_sec ? `${Math.floor(evaluation.time_spent_sec / 60)}m ${evaluation.time_spent_sec % 60}s` : 'N/A'}
+                {evaluation.time_spent_sec != null && Number.isFinite(Number(evaluation.time_spent_sec)) ? `${Math.floor(evaluation.time_spent_sec / 60)}m ${evaluation.time_spent_sec % 60}s` : 'Not recorded'}
               </p>
             </div>
             <div className="space-y-1">
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${dark ? 'text-white/40' : 'text-slate-400'}`}>Time Efficiency</span>
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${dark ? 'text-white/40' : 'text-slate-400'}`}>Allocated time used</span>
               <div className="flex items-center gap-2">
-                {evaluation.time_spent_sec ? (
+                {evaluation.time_spent_sec != null && Number.isFinite(Number(evaluation.time_spent_sec)) ? (
                   <>
                     <p className={`text-xl font-bold ${dark ? 'text-white' : 'text-slate-800'}`}>
                       {Math.round((evaluation.time_spent_sec / evaluation.expected_answer_time) * 100)}%
                     </p>
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       (evaluation.time_spent_sec / evaluation.expected_answer_time) <= 1.0
-                        ? 'bg-emerald-500/10 text-emerald-500'
-                        : 'bg-rose-500/10 text-rose-500'
+                        ? 'bg-slate-100 text-slate-700'
+                        : 'bg-amber-50 text-amber-700'
                     }`}>
-                      {evaluation.time_spent_sec / evaluation.expected_answer_time <= 1.0 ? 'Optimal' : 'Overtime'}
+                      {evaluation.time_spent_sec / evaluation.expected_answer_time <= 1.0 ? 'Within limit' : 'Over limit'}
                     </span>
                   </>
                 ) : (
@@ -286,7 +274,7 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
               </div>
             </div>
           </div>
-          {evaluation.time_spent_sec && (
+          {evaluation.time_spent_sec != null && Number.isFinite(Number(evaluation.time_spent_sec)) && (
             <div className="mt-6 space-y-2">
               <div className={`h-2.5 rounded-full overflow-hidden ${dark ? 'bg-white/10' : 'bg-slate-100'}`}>
                 <motion.div
@@ -308,28 +296,27 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
       )}
 
       {/* ── Semantic Concept Coverage ────────────────────────────────────────── */}
-      <div className={`rounded-spatial p-8 transition-all border duration-300 ${dark ? 'bg-white/5 border-white/10 shadow-spatial' : 'glass-card border-slate-150'}`}>
-        <h3 className={`text-xs font-bold uppercase tracking-[0.25em] mb-6 flex items-center gap-2.5 ${dark ? 'text-white/40' : 'text-slate-400'}`}>
-          <Brain size={14} className="text-primary" />
-          Semantic Concept Coverage
+      <div className={`rounded-2xl border p-6 sm:p-8 ${dark ? 'border-white/10 bg-white/[0.03]' : 'border-slate-200 bg-white'}`}>
+        <h3 className={`mb-6 flex items-center gap-2 text-sm font-medium ${dark ? 'text-white/70' : 'text-slate-700'}`}>
+          <Brain size={16} className="text-primary" />
+          Concept coverage
         </h3>
 
         <div className="space-y-6">
-          {/* Concept Coverage progress bar */}
-          <div className="space-y-2">
-            <div className="flex justify-between items-center text-xs font-bold">
-              <span className={dark ? 'text-white/80' : 'text-slate-700'}>Concept Alignment</span>
-              <span className="text-primary font-mono">{evaluation.concept_coverage ?? 0}% Match</span>
+          {evaluation.concept_coverage != null && Number.isFinite(Number(evaluation.concept_coverage)) && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className={dark ? 'text-white/80' : 'text-slate-700'}>Concept alignment</span>
+                <span className="font-mono text-primary">{Math.max(0, Math.min(100, Number(evaluation.concept_coverage)))}% match</span>
+              </div>
+              <div className={`h-2 overflow-hidden rounded-full ${dark ? 'bg-white/10' : 'bg-slate-100'}`}>
+                <div
+                  style={{ width: `${Math.max(0, Math.min(100, Number(evaluation.concept_coverage)))}%` }}
+                  className="h-full rounded-full bg-primary"
+                />
+              </div>
             </div>
-            <div className={`h-2 rounded-full overflow-hidden ${dark ? 'bg-white/10' : 'bg-slate-100'}`}>
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${evaluation.concept_coverage ?? 0}%` }}
-                transition={{ duration: 1, ease: 'easeOut' }}
-                className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full"
-              />
-            </div>
-          </div>
+          )}
 
           {/* Tags Lists: expected, covered, missing */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
@@ -346,7 +333,7 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-slate-400 font-medium">None defined</span>
+                  <span className="text-xs text-slate-500">Not provided</span>
                 )}
               </div>
             </div>
@@ -365,7 +352,7 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-slate-400 font-medium">None covered</span>
+                  <span className="text-xs text-slate-500">Not provided</span>
                 )}
               </div>
             </div>
@@ -384,7 +371,7 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-slate-400 font-medium">None missed</span>
+                  <span className="text-xs text-slate-500">Not provided</span>
                 )}
               </div>
             </div>
@@ -419,7 +406,7 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
             <CategoryBar
               key={key}
               label={label}
-              value={evaluation[key] ?? 0}
+              value={evaluation[key]}
               color={color}
               weight={weight}
               delay={i}
@@ -485,14 +472,16 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
                 Reference answer unavailable
               </span>
             ) : (
-              <span className={`text-xs font-bold px-3 py-1 rounded-full ${
-                evaluation.similarity_percentage >= 80
-                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                  : evaluation.similarity_percentage >= 60
-                    ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                    : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+              <span className={`rounded-md border px-3 py-1 text-xs font-medium ${
+                similarityValue == null
+                  ? (dark ? 'border-white/10 bg-white/5 text-white/60' : 'border-slate-200 bg-slate-50 text-slate-600')
+                  : similarityValue >= 80
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : similarityValue >= 60
+                      ? 'border-slate-200 bg-slate-100 text-slate-700'
+                      : 'border-amber-200 bg-amber-50 text-amber-700'
               }`}>
-                {Math.round(evaluation.similarity_percentage)}% match
+                {similarityValue == null ? 'Similarity unavailable' : `${Math.round(similarityValue)}% match`}
               </span>
             )}
           </div>
@@ -511,30 +500,27 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
               <div className={`px-6 pb-6 space-y-4 border-t pt-5 ${dark ? 'border-white/10' : 'border-slate-100'}`}>
                 {evaluation.evaluation_status === 'FAILED' ? (
                   <div className={`rounded-2xl p-5 relative overflow-hidden ${dark ? 'bg-red-500/5 border border-red-500/10' : 'bg-red-500/[0.02] border border-red-500/10'}`}>
-                    <p className="text-[10px] font-bold text-red-500 uppercase tracking-[0.25em] mb-3 flex items-center gap-2">
+                    <p className="text-xs font-medium text-red-600 mb-3 flex items-center gap-2">
                       <Star size={12} className="fill-red-500 text-red-500" /> Reference answer unavailable
                     </p>
                     <p className={`text-sm leading-relaxed whitespace-pre-wrap font-medium ${dark ? 'text-slate-200' : 'text-slate-700'}`}>
-                      Unable to perform semantic comparison because no expected reference answer was generated for this question.
+                      An expected reference answer was not available, so a semantic comparison could not be performed.
                     </p>
                   </div>
                 ) : (
                   <>
                     {/* Similarity bar */}
-                    <div>
-                      <div className="flex justify-between mb-2">
-                        <span className={`text-xs font-medium ${dark ? 'text-white/40' : 'text-slate-400'}`}>Similarity alignment</span>
-                        <span className="text-xs font-bold text-primary">{Math.round(evaluation.similarity_percentage)}%</span>
+                    {similarityValue != null && (
+                      <div>
+                        <div className="mb-2 flex justify-between">
+                          <span className={`text-xs font-medium ${dark ? 'text-white/60' : 'text-slate-500'}`}>Similarity alignment</span>
+                          <span className="text-xs font-medium text-primary">{Math.round(similarityValue)}%</span>
+                        </div>
+                        <div className={`h-2 overflow-hidden rounded-full ${dark ? 'bg-white/10' : 'bg-slate-100'}`}>
+                          <div className="h-full rounded-full bg-primary" style={{ width: `${similarityValue}%` }} />
+                        </div>
                       </div>
-                      <div className={`h-2.5 rounded-full overflow-hidden ${dark ? 'bg-white/5 border border-white/10' : 'bg-slate-150'}`}>
-                        <motion.div
-                          className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
-                          initial={{ width: 0 }}
-                          animate={{ width: `${evaluation.similarity_percentage}%` }}
-                          transition={{ duration: 0.8, ease: 'easeOut' }}
-                        />
-                      </div>
-                    </div>
+                    )}
 
                     {/* Ideal answer text */}
                     <div className={`rounded-2xl p-5 relative overflow-hidden ${dark ? 'bg-white/5 border border-white/10' : 'bg-primary/[0.02] border border-primary/10'}`}>
@@ -542,7 +528,7 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
                         <Star size={12} className="fill-primary" /> Exemplar Solution
                       </p>
                       <p className={`text-sm leading-relaxed whitespace-pre-wrap font-medium ${dark ? 'text-slate-200' : 'text-slate-700'}`}>
-                        {evaluation.ideal_answer}
+                        {evaluation.ideal_answer || 'No reference answer was returned for this question.'}
                       </p>
                     </div>
                   </>
@@ -605,17 +591,17 @@ export default function EvaluationCard({ evaluation, questionIndex, totalQuestio
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              Processing Link...
+              Moving to next question…
             </>
           ) : questionIndex >= totalQuestions ? (
             <>
               <Award size={20} />
-              Finalize Session & Analyze Outcomes
+              Submit Interview
             </>
           ) : (
             <>
               <TrendingUp size={20} />
-              Next Phase ({questionIndex + 1} of {totalQuestions})
+              Next question ({questionIndex + 1} of {totalQuestions})
             </>
           )}
         </motion.button>

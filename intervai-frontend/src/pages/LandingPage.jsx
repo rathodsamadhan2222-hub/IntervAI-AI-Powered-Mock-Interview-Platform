@@ -1,350 +1,551 @@
-/**
- * LandingPage.jsx — Fluid Organic Design
- * Features: blurred orbs, glass pill navigation, island container hero,
- * serif italic typeface enhancements, magnetic card overlays, rolodex depth slider,
- * performance charts, zen pulse sphere, celebratory score orb, and full footer.
- */
-import { useRef, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { Activity, Sparkles, Star, Mic, Check, ArrowRight, ArrowUpRight } from 'lucide-react';
-import CustomCursor from '../components/CustomCursor';
-import { useAuth } from '../context/AuthContext';
-import GreetingHeader from '../components/GreetingHeader';
+import {
+  ArrowRight,
+  BarChart3,
+  Check,
+  Code2,
+  FileText,
+  Mic,
+  ShieldCheck,
+} from 'lucide-react';
+
+import { useAuth } from '../context/authContext';
 import InterviewJourneySection from '../components/InterviewJourneySection';
 
-// ─── Floating Pill Nav ──────────────────────────────────────────────────────
-function GlassNav() {
+const FEATURES = [
+  {
+    icon: FileText,
+    title: 'Resume-based preparation',
+    description:
+      'Use your skills, experience and projects as context for interview questions.',
+  },
+  {
+    icon: Mic,
+    title: 'Voice interviews',
+    description:
+      'Answer questions aloud and review your recorded responses and transcripts.',
+  },
+  {
+    icon: Code2,
+    title: 'Coding assessments',
+    description:
+      'Solve programming problems and review execution results and code feedback.',
+  },
+];
+
+const DIMENSIONS = [
+  'Technical accuracy',
+  'Problem solving',
+  'Answer structure',
+  'Real-world knowledge',
+];
+
+function Header({ authenticated }) {
   return (
-    <motion.nav
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed top-8 left-1/2 -translate-x-1/2 z-50 w-full max-w-2xl px-6"
-    >
-      <div className="bg-white/75 backdrop-blur-2xl border border-white/40 px-8 py-4 flex items-center justify-between rounded-full shadow-[0_24px_64px_-16px_rgba(0,0,0,0.08)]">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 bg-black rounded-lg flex items-center justify-center">
-            <Activity className="text-white w-4 h-4" />
-          </div>
-          <span className="font-bold text-xl tracking-tight">IntervAI</span>
-        </div>
-        <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-          <a href="#journey" className="hover:text-black transition-colors">Journey</a>
-          <a href="#analytics" className="hover:text-black transition-colors">Platform</a>
-          <a href="#zen" className="hover:text-black transition-colors">Experience</a>
-        </div>
+    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-5 sm:px-8">
         <Link
-          to="/login"
-          className="bg-black text-white px-6 py-2.5 rounded-full text-sm font-semibold hover:bg-slate-800 transition-colors"
+          to="/"
+          className="text-lg font-semibold tracking-tight text-slate-950"
+          aria-label="IntervAI home"
         >
-          Get Started
+          Interv<span className="text-indigo-700">AI</span>
         </Link>
+
+        <nav
+          aria-label="Main navigation"
+          className="hidden items-center gap-7 md:flex"
+        >
+          <a
+            href="#journey"
+            className="text-sm text-slate-600 transition-colors hover:text-slate-950"
+          >
+            How it works
+          </a>
+
+          <a
+            href="#feedback"
+            className="text-sm text-slate-600 transition-colors hover:text-slate-950"
+          >
+            Feedback
+          </a>
+
+          <a
+            href="#voice-practice"
+            className="text-sm text-slate-600 transition-colors hover:text-slate-950"
+          >
+            Voice practice
+          </a>
+        </nav>
+
+        <div className="flex items-center gap-3">
+          {authenticated ? (
+            <Link
+              to="/dashboard"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white transition-colors hover:bg-slate-700"
+            >
+              Dashboard
+              <ArrowRight size={15} />
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="hidden text-sm font-medium text-slate-700 transition-colors hover:text-indigo-700 sm:inline-flex"
+              >
+                Sign in
+              </Link>
+
+              <Link
+                to="/register"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white transition-colors hover:bg-slate-700"
+              >
+                Get started
+                <ArrowRight size={15} />
+              </Link>
+            </>
+          )}
+        </div>
       </div>
-    </motion.nav>
+    </header>
   );
 }
 
-
-
-// ─── Analytics Line path ────────────────────────────────────────────────────
-function SparkLine() {
+function ProductPreview() {
   return (
-    <svg className="w-full h-24" viewBox="0 0 400 100">
-      <defs>
-        <linearGradient id="dash-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#06B6D4" />
-          <stop offset="100%" stopColor="#8B5CF6" />
-        </linearGradient>
-      </defs>
-      <motion.path
-        d="M0,80 Q50,20 100,50 T200,30 T300,70 T400,10"
-        fill="none"
-        stroke="url(#dash-grad)"
-        strokeWidth="6"
-        strokeLinecap="round"
-        initial={{ pathLength: 0 }}
-        whileInView={{ pathLength: 1 }}
-        transition={{ duration: 2, ease: 'easeOut' }}
-      />
-    </svg>
+    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.05)] sm:p-7">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div>
+          <p className="text-xs font-medium text-slate-500">
+            Interview workspace
+          </p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">
+            Sample assessment
+          </p>
+        </div>
+
+        <span className="rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-600">
+          Example
+        </span>
+      </div>
+
+      <div className="py-6">
+        <p className="text-xs font-medium text-indigo-700">
+          Interview question
+        </p>
+
+        <h2 className="mt-3 text-xl font-semibold leading-snug tracking-tight text-slate-950 sm:text-2xl">
+          Tell me about a technical problem you solved and how you approached it
+        </h2>
+
+        <p className="mt-3 text-sm leading-6 text-slate-500">
+          Explain the situation, your decisions and the outcome. Use a real
+          example from your experience.
+        </p>
+      </div>
+
+      <div className="border-t border-slate-100 pt-5">
+        <p className="text-xs font-medium text-slate-500">
+          Feedback dimensions
+        </p>
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          {DIMENSIONS.map((dimension) => (
+            <div
+              key={dimension}
+              className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-3"
+            >
+              <Check
+                size={15}
+                strokeWidth={2}
+                className="shrink-0 text-indigo-700"
+              />
+              <span className="text-xs font-medium text-slate-700">
+                {dimension}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+        <span className="text-xs text-slate-500">
+          Interview practice and review
+        </span>
+
+        <span className="text-xs font-medium text-slate-700">
+          IntervAI
+        </span>
+      </div>
+    </div>
   );
 }
 
-// ─── Main Landing Page ───────────────────────────────────────────────────────
+function FeatureCard({ icon: Icon, title, description }) {
+  return (
+    <article className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
+        <Icon size={19} strokeWidth={1.7} />
+      </div>
+
+      <h3 className="mt-4 text-base font-semibold text-slate-900">
+        {title}
+      </h3>
+
+      <p className="mt-2 text-sm leading-6 text-slate-600">
+        {description}
+      </p>
+    </article>
+  );
+}
+
+function FeedbackSection() {
+  return (
+    <section
+      id="feedback"
+      className="scroll-mt-20 border-y border-slate-200 bg-white py-20 sm:py-24"
+    >
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <p className="text-sm font-medium text-indigo-700">
+            Review your performance
+          </p>
+
+          <h2 className="mt-3 max-w-lg text-3xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-4xl">
+            Understand your answers, not just your score
+          </h2>
+
+          <p className="mt-4 max-w-lg text-base leading-7 text-slate-600">
+            Review structured feedback after an interview. Understand what
+            worked in your answer and where you need more practice.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-7">
+          <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-slate-700">
+              <BarChart3 size={19} />
+            </div>
+
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                Assessment breakdown
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Dimensions used to review interview answers
+              </p>
+            </div>
+          </div>
+
+          <div className="divide-y divide-slate-200">
+            {DIMENSIONS.map((dimension, index) => (
+              <div
+                key={dimension}
+                className="flex items-center justify-between gap-3 py-4"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="w-6 text-xs tabular-nums text-slate-400">
+                    0{index + 1}
+                  </span>
+
+                  <span className="text-sm font-medium text-slate-800">
+                    {dimension}
+                  </span>
+                </div>
+
+                <span className="text-xs text-slate-500">
+                  Feedback
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function VoicePracticeSection() {
+  return (
+    <section
+      id="voice-practice"
+      className="scroll-mt-20 py-20 sm:py-24"
+    >
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <p className="text-sm font-medium text-indigo-700">
+            Spoken interview practice
+          </p>
+
+          <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-4xl">
+            Practice speaking through your answers
+          </h2>
+
+          <p className="mt-4 max-w-lg text-base leading-7 text-slate-600">
+            Respond to interview questions using your microphone. Review
+            the resulting transcript and feedback to improve how you
+            communicate your ideas.
+          </p>
+
+          <Link
+            to="/setup"
+            className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 transition-colors hover:text-indigo-900"
+          >
+            Start interview practice
+            <ArrowRight size={16} />
+          </Link>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
+              <Mic size={20} />
+            </div>
+
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                Voice interview
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Example response workflow
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4 py-6">
+            {[
+              {
+                number: '01',
+                title: 'Listen to the question',
+                description: 'Understand the interview prompt',
+              },
+              {
+                number: '02',
+                title: 'Record your response',
+                description: 'Explain your answer in your own words',
+              },
+              {
+                number: '03',
+                title: 'Review the transcript',
+                description: 'Read the transcription and feedback',
+              },
+            ].map((item) => (
+              <div
+                key={item.number}
+                className="flex items-start gap-4"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-xs font-medium tabular-nums text-slate-600">
+                  {item.number}
+                </span>
+
+                <div>
+                  <p className="text-sm font-medium text-slate-900">
+                    {item.title}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    {item.description}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ReportSection() {
+  const reportItems = [
+    {
+      icon: FileText,
+      title: 'Interview transcript',
+      description: 'Review questions and recorded answers',
+    },
+    {
+      icon: BarChart3,
+      title: 'Performance feedback',
+      description: 'Review your assessment dimensions',
+    },
+    {
+      icon: Code2,
+      title: 'Coding results',
+      description: 'Review submissions and coding evaluation',
+    },
+    {
+      icon: ShieldCheck,
+      title: 'Integrity information',
+      description: 'Review recorded assessment events',
+    },
+  ];
+
+  return (
+    <section className="border-y border-slate-200 bg-white py-20 sm:py-24">
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+        <div className="max-w-2xl">
+          <p className="text-sm font-medium text-indigo-700">
+            After the interview
+          </p>
+
+          <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-4xl">
+            Keep a record of your preparation
+          </h2>
+
+          <p className="mt-4 text-base leading-7 text-slate-600">
+            Return to your interview results, review previous answers and
+            identify the areas you want to practise again.
+          </p>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {reportItems.map((item) => (
+            <FeatureCard
+              key={item.title}
+              icon={item.icon}
+              title={item.title}
+              description={item.description}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function LandingPage() {
   const { user } = useAuth();
-  const heroRef = useRef(null);
-
-  // Subtle interactive parallax values
-  const [coords, setCoords] = useState({ x: 0, y: 0 });
-  useEffect(() => {
-    const onMove = (e) => {
-      setCoords({
-        x: (e.clientX - window.innerWidth / 2) * 0.015,
-        y: (e.clientY - window.innerHeight / 2) * 0.015,
-      });
-    };
-    window.addEventListener('mousemove', onMove);
-    return () => window.removeEventListener('mousemove', onMove);
-  }, []);
+  const authenticated = Boolean(user);
+  const primaryPath = authenticated ? '/setup' : '/register';
 
   return (
-    <div className="relative w-full min-h-screen bg-[#fcfcfc] overflow-x-hidden font-sans text-slate-900 selection:bg-blue-100 cursor-none">
-      <CustomCursor />
+    <div className="min-h-screen overflow-x-hidden bg-[#FAFAFA] text-slate-900">
+      <Header authenticated={authenticated} />
 
-      {/* Ambient background blur orbs */}
-      <motion.div
-        animate={{ scale: [1, 1.15, 1], y: [0, 20, 0] }}
-        transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-        className="fixed w-[600px] h-[600px] bg-cyan-400/20 rounded-full blur-[140px] top-[-10%] left-[-10%] pointer-events-none -z-10"
-      />
-      <motion.div
-        animate={{ scale: [1, 1.12, 1], y: [0, -30, 0] }}
-        transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-        className="fixed w-[700px] h-[700px] bg-violet-400/15 rounded-full blur-[150px] bottom-[-15%] right-[-10%] pointer-events-none -z-10"
-      />
-
-      <GlassNav />
-
-      <main className="relative z-10 pt-40 pb-24">
-        
-        {/* ─── Hero Section ─────────────────────────────────────────────────── */}
-        <section ref={heroRef} className="max-w-[1400px] mx-auto px-6 mb-40" id="hero">
-          <div className="rounded-[64px] bg-white/85 backdrop-blur-[50px] border border-white/60 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.08)] min-h-[90vh] grid grid-cols-12 gap-12 p-12 md:p-24 relative overflow-hidden">
-            
-            {/* Blurry animated overlay instead of network video */}
-            <div className="absolute top-0 right-0 w-2/3 h-full z-0 opacity-30 pointer-events-none overflow-hidden [mask-image:linear-gradient(to_bottom,black_50%,transparent)]">
-              <div className="w-[800px] h-[800px] rounded-full bg-gradient-to-tr from-violet-600/40 via-fuchsia-600/30 to-indigo-500/20 blur-[120px] absolute -top-[20%] -right-[10%] animate-[pulse_10s_infinite_alternate]" />
-            </div>
-
-            {/* Left Content */}
-            <div className="col-span-12 lg:col-span-7 relative z-10 flex flex-col justify-center items-start text-left">
-              <GreetingHeader userName={user?.name} variant="full" className="mb-8" />
-              <div className="inline-flex items-center gap-3 px-5 py-2.5 bg-white/50 backdrop-blur-sm rounded-full text-[11px] font-black text-slate-800 uppercase tracking-[0.2em] mb-10 border border-black/5">
-                <span className="w-2 h-2 bg-violet-600 rounded-full shadow-[0_0_10px_rgba(139,92,246,0.6)] animate-pulse" />
-                The Future of Coaching is here
-              </div>
-
-              <h1 className="text-7xl md:text-[110px] font-black tracking-[-0.05em] leading-[0.85] mb-12 bg-gradient-to-br from-[#111] to-[#444] bg-clip-text text-transparent">
-                MASTER<br />
-                <span className="font-normal lowercase tracking-tight italic font-serif text-slate-800" style={{ fontFamily: "'Instrument Serif', serif" }}>
-                  the
-                </span>{' '}
-                INTERVIEW
-              </h1>
-
-              <p className="max-w-lg text-xl text-slate-600 font-medium mb-14 leading-relaxed text-balance">
-                Ditch the script. Vocal.ai uses neural language models to build high-fidelity simulations that adapt to your unique professional background.
+      <main>
+        {/* Hero */}
+        <section className="mx-auto max-w-[1200px] px-5 pb-16 pt-16 sm:px-8 sm:pb-24 sm:pt-24 lg:pt-28">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+              <p className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-700" />
+                Interview preparation workspace
               </p>
 
-              <div className="flex flex-wrap items-center gap-5">
+              <h1 className="mt-6 max-w-xl text-4xl font-semibold leading-[1.08] tracking-[-0.04em] text-slate-950 sm:text-5xl lg:text-[58px]">
+                Practice for the interview, not the script
+              </h1>
+
+              <p className="mt-6 max-w-lg text-base leading-7 text-slate-600 sm:text-lg">
+                Prepare with resume-based questions, spoken interview
+                practice, coding assessments and structured performance
+                feedback.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
-                  to="/register"
-                  className="px-14 py-6 bg-black text-white text-lg font-bold rounded-full shadow-[0_20px_40px_-10px_rgba(0,0,0,0.3)] hover:shadow-black/20 hover:-translate-y-1 transition-all duration-300"
+                  to={primaryPath}
+                  className="inline-flex h-12 items-center gap-2 rounded-lg bg-indigo-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
                 >
-                  Start Now
+                  Start practicing
+                  <ArrowRight size={16} />
                 </Link>
-                <Link
-                  to="/login"
-                  className="px-14 py-6 bg-white/50 border border-slate-200 text-lg font-bold rounded-full hover:bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-                >
-                  Explore Platform
-                </Link>
+
+                {!authenticated && (
+                  <Link
+                    to="/login"
+                    className="inline-flex h-12 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50"
+                  >
+                    Sign in
+                  </Link>
+                )}
               </div>
+
+              <p className="mt-6 text-xs text-slate-500">
+                Resume practice · Voice interviews · Coding assessments
+              </p>
             </div>
 
-            {/* Right Parallax Elements */}
-            <div className="col-span-12 lg:col-span-5 relative z-10 flex flex-col justify-center items-center">
-              <div className="relative w-full aspect-square max-w-md">
-                {/* Float Card 1 */}
-                <motion.div
-                  style={{ x: coords.x * 20, y: coords.y * 20 }}
-                  className="absolute top-0 right-0 w-64 h-64 bg-white rounded-[40px] shadow-2xl p-8 border border-slate-100 flex flex-col justify-between -rotate-6"
-                >
-                  <Activity className="text-violet-600 w-8 h-8" />
-                  <div>
-                    <div className="text-4xl font-black mb-1">94%</div>
-                    <div className="text-sm font-bold text-slate-400 uppercase tracking-wider">Confidence Level</div>
-                  </div>
-                </motion.div>
-
-                {/* Float Card 2 */}
-                <motion.div
-                  style={{ x: coords.x * -15, y: coords.y * -15 }}
-                  className="absolute bottom-10 left-0 w-72 h-48 bg-white/80 backdrop-blur-xl rounded-[40px] shadow-2xl p-10 border border-white flex items-center gap-6 rotate-3"
-                >
-                  <div className="w-16 h-16 rounded-3xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold text-xl shadow-inner">
-                    S
-                  </div>
-                  <div>
-                    <div className="font-bold text-lg">Senior Prep</div>
-                    <div className="text-slate-500 text-sm italic">Next Session in 2h</div>
-                  </div>
-                </motion.div>
-              </div>
+            <div className="min-w-0">
+              <ProductPreview />
             </div>
-
           </div>
         </section>
 
-        {/* ─── Interview Journey Section ────────────────────────────────────────── */}
+        {/* Feature summary */}
+        <section className="border-y border-slate-200 bg-white py-14 sm:py-16">
+          <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {FEATURES.map((feature) => (
+                <FeatureCard
+                  key={feature.title}
+                  icon={feature.icon}
+                  title={feature.title}
+                  description={feature.description}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+
         <InterviewJourneySection />
 
-        {/* ─── Analytics / Performance Section ─────────────────────────────────── */}
-        <section className="py-32 bg-slate-50/50" id="analytics">
-          <div className="max-w-7xl mx-auto px-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
-              
-              {/* Copy */}
-              <div className="space-y-10">
-                <h2 className="text-5xl font-extrabold tracking-tight">Performance Analytics</h2>
-                <p className="text-slate-550 text-lg leading-relaxed font-medium">
-                  Our dashboard doesn't just show data; it visualizes your growth. High-fidelity feedback mapped across your career timeline.
+        <FeedbackSection />
+
+        <VoicePracticeSection />
+
+        <ReportSection />
+
+        {/* Closing action */}
+        <section className="py-20 sm:py-24">
+          <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+            <div className="flex flex-col justify-between gap-8 rounded-xl border border-slate-200 bg-slate-100 p-7 sm:p-10 lg:flex-row lg:items-center">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+                  Make your next interview count
+                </h2>
+
+                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+                  Start a practice session and work on the areas that
+                  matter to your preparation.
                 </p>
-                <ul className="space-y-6">
-                  {['Detailed Skill Breakdown', 'Sentiment & Tone Analysis'].map(item => (
-                    <li key={item} className="flex items-center gap-4 group">
-                      <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <Check className="text-cyan-600 w-5 h-5" />
-                      </div>
-                      <span className="text-lg font-bold text-slate-700">{item}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
 
-              {/* Graphical cards */}
-              <div className="relative">
-                <div className="grid grid-cols-2 gap-6">
-                  {/* Confidence Chart */}
-                  <div className="col-span-2 bg-white p-10 rounded-[48px] shadow-2xl border border-white relative overflow-hidden">
-                    <h4 className="text-2xl font-bold mb-2">Confidence Score</h4>
-                    <div className="text-5xl font-black text-cyan-600 mb-8">84.2%</div>
-                    <SparkLine />
-                  </div>
-                  {/* Growth card */}
-                  <div className="bg-white p-8 rounded-[40px] shadow-xl border border-white">
-                    <div className="w-12 h-12 bg-cyan-50 rounded-xl flex items-center justify-center mb-6 text-cyan-600">
-                      <Activity size={20} />
-                    </div>
-                    <div className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Growth</div>
-                    <div className="text-2xl font-bold">+12%</div>
-                  </div>
-                  {/* Zen card */}
-                  <div className="bg-white p-8 rounded-[40px] shadow-xl border border-white">
-                    <div className="w-12 h-12 bg-violet-50 rounded-xl flex items-center justify-center mb-6 text-violet-600">
-                      <Mic size={20} />
-                    </div>
-                    <div className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Zen Score</div>
-                    <div className="text-2xl font-bold">Top 5%</div>
-                  </div>
-                </div>
-              </div>
-
+              <Link
+                to={primaryPath}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-slate-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-slate-700"
+              >
+                Start practicing
+                <ArrowRight size={16} />
+              </Link>
             </div>
           </div>
         </section>
-
-        {/* ─── Zen Experience Simulator ────────────────────────────────────────── */}
-        <section className="py-32 bg-white" id="zen">
-          <div className="max-w-4xl mx-auto px-6 text-center space-y-12">
-            <h2 className="text-5xl font-extrabold tracking-tight">Zen Mode Experience</h2>
-            
-            {/* Visual sound orb box */}
-            <div className="rounded-[64px] bg-white border border-slate-100 aspect-video flex flex-col items-center justify-center p-20 relative group overflow-hidden shadow-2xl">
-              <div className="absolute inset-0 bg-gradient-to-br from-slate-50 to-white opacity-30 group-hover:opacity-50 transition-opacity" />
-              
-              {/* Concentric rings */}
-              <div className="absolute inset-0 pointer-events-none border-[12px] border-cyan-400/0 rounded-[64px] transition-colors duration-1000 group-hover:border-cyan-400/10" />
-              
-              <div className="relative z-10 w-32 h-32 rounded-full border border-slate-200/50 flex items-center justify-center bg-white shadow-xl">
-                {/* Ring wave lines */}
-                <div className="absolute inset-[-16px] rounded-full border border-cyan-400/20 animate-ping" />
-                <div className="absolute inset-[-36px] rounded-full border border-cyan-400/10 animate-[ping_5s_infinite]" />
-                
-                <div className="w-16 h-16 bg-black rounded-full flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform">
-                  <Mic className="text-white w-6 h-6" />
-                </div>
-              </div>
-
-              <div className="relative z-10 mt-12 text-xl font-medium text-slate-500 italic max-w-md">
-                "Tell me about a time you had to handle a difficult stakeholder..."
-              </div>
-              <div className="relative z-10 mt-8 text-xs text-slate-400 font-bold uppercase tracking-widest">
-                Listening to response pace
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ─── Celebratory Score Outcome ────────────────────────────────────────── */}
-        <section className="py-32 overflow-hidden bg-slate-50/30">
-          <div className="max-w-7xl mx-auto px-6">
-            <div className="rounded-[64px] bg-white p-16 md:p-24 border border-slate-100 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.06)] relative overflow-hidden">
-              
-              {/* Back background decorative grid instead of network video */}
-              <div className="absolute inset-0 opacity-[0.08] pointer-events-none">
-                <div className="absolute inset-0 bg-[radial-gradient(#6366f1_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)]" />
-              </div>
-
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
-                <div className="space-y-8">
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-full text-xs font-bold uppercase tracking-wider">
-                    <Check size={14} /> Interview Complete
-                  </div>
-                  <h2 className="text-6xl font-black tracking-tighter leading-tight">Celebratory<br />Results.</h2>
-                  <p className="text-slate-500 text-lg leading-relaxed">
-                    You passed the benchmark! Our AI coach has synthesized your session into actionable insights ready for your next big interview.
-                  </p>
-                  <div className="flex gap-4">
-                    <div className="p-6 bg-slate-50 rounded-[32px] flex-1">
-                      <div className="text-slate-400 text-xs font-bold uppercase mb-2">Confidence</div>
-                      <div className="text-2xl font-bold text-slate-800">Strong</div>
-                    </div>
-                    <div className="p-6 bg-slate-50 rounded-[32px] flex-1">
-                      <div className="text-slate-400 text-xs font-bold uppercase mb-2">Clarity</div>
-                      <div className="text-2xl font-bold text-slate-800">8.5/10</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="relative flex justify-center">
-                  <div className="aspect-square w-72 rounded-full bg-gradient-to-br from-cyan-500 to-violet-600 flex flex-col items-center justify-center text-white shadow-[0_32px_96px_-16px_rgba(139,92,246,0.4)] hover:scale-105 transition-transform duration-500">
-                    <span className="text-xs font-bold uppercase tracking-widest mb-1 opacity-90">Overall Score</span>
-                    <span className="text-8xl font-black leading-none">92</span>
-                    <span className="text-sm font-semibold opacity-90 mt-2">Excellent!</span>
-                  </div>
-                  <div className="absolute top-0 right-4 bg-white p-4 rounded-3xl shadow-xl flex items-center gap-2.5 border border-slate-50">
-                    <Star className="text-amber-400 fill-amber-400" size={16} />
-                    <span className="font-bold text-sm">Top 2%</span>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </section>
-
       </main>
 
-      {/* ─── Footer ──────────────────────────────────────────────────────────── */}
-      <footer className="py-24 bg-white border-t border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-12">
-          <div className="flex items-center gap-2">
-            <div className="w-10 h-10 bg-black rounded-xl flex items-center justify-center">
-              <Activity className="text-white w-5 h-5" />
-            </div>
-            <span className="font-bold text-2xl tracking-tight">IntervAI</span>
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-5 px-5 py-8 sm:px-8 md:flex-row md:items-center">
+          <Link
+            to="/"
+            className="text-base font-semibold tracking-tight text-slate-950"
+          >
+            Interv<span className="text-indigo-700">AI</span>
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-5 text-sm text-slate-600">
+            <a href="#journey" className="hover:text-slate-950">
+              How it works
+            </a>
+            <Link to="/login" className="hover:text-slate-950">
+              Sign in
+            </Link>
+            <Link to="/register" className="hover:text-slate-950">
+              Register
+            </Link>
           </div>
-          <div className="flex gap-12 text-slate-500 font-medium">
-            <a href="#" className="hover:text-black transition-colors">Twitter</a>
-            <a href="#" className="hover:text-black transition-colors">LinkedIn</a>
-            <a href="#" className="hover:text-black transition-colors">Privacy</a>
-          </div>
-          <div className="text-slate-400 text-sm font-semibold">
-            &copy; 2026 Vocal AI. Crafted for Excellence.
-          </div>
+
+          <p className="text-xs text-slate-500">
+            © 2026 IntervAI
+          </p>
         </div>
       </footer>
     </div>

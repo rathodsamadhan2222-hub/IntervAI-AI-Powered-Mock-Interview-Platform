@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertOctagon, User, ShieldAlert, ArrowRight } from 'lucide-react';
-import { useIntegrity } from '../context/IntegrityProvider';
+import { AlertOctagon, ShieldAlert, ArrowRight } from 'lucide-react';
+import { useIntegrity } from '../context/integrityContext';
 
 export default function IntegrityWarnings() {
   const { warningModal, setWarningModal } = useIntegrity();

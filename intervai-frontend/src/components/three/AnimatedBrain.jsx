@@ -4,9 +4,14 @@
  * Uses React Three Fiber + @react-three/drei.
  */
 import { useRef, useMemo, useEffect } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Sphere } from '@react-three/drei';
+import { Canvas, useFrame } from '@react-three/fiber';
+
 import * as THREE from 'three';
+
+const unitNoise = (seed) => {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+};
 
 // ── Particle cloud forming a brain-like ellipsoid ────────────────────────────
 function BrainParticles({ mouseX, mouseY }) {
@@ -22,13 +27,13 @@ function BrainParticles({ mouseX, mouseY }) {
 
     for (let i = 0; i < count; i++) {
       // Brain-like ellipsoid shape with noise
-      const theta = Math.random() * Math.PI * 2;
-      const phi   = Math.acos(2 * Math.random() - 1);
-      const r     = 1.8 + (Math.random() - 0.5) * 0.6;
+      const theta = unitNoise(i * 4 + 1) * Math.PI * 2;
+      const phi   = Math.acos(2 * unitNoise(i * 4 + 2) - 1);
+      const r     = 1.8 + (unitNoise(i * 4 + 3) - 0.5) * 0.6;
 
       // Flatten top/bottom to look like a brain
       const x = r * Math.sin(phi) * Math.cos(theta) * 1.2;
-      const y = r * Math.cos(phi) * 0.85 + (Math.random() - 0.5) * 0.3;
+      const y = r * Math.cos(phi) * 0.85 + (unitNoise(i * 4 + 4) - 0.5) * 0.3;
       const z = r * Math.sin(phi) * Math.sin(theta) * 0.9;
 
       pos[i * 3]     = x;
@@ -78,7 +83,7 @@ function BrainParticles({ mouseX, mouseY }) {
 }
 
 // ── Neural connection lines ───────────────────────────────────────────────────
-function NeuralLines({ mouseX, mouseY }) {
+function NeuralLines() {
   const lineRef = useRef();
   const count   = 40;
 
@@ -86,14 +91,14 @@ function NeuralLines({ mouseX, mouseY }) {
     const result = [];
     for (let i = 0; i < count; i++) {
       const start = new THREE.Vector3(
-        (Math.random() - 0.5) * 3.5,
-        (Math.random() - 0.5) * 3,
-        (Math.random() - 0.5) * 2.5,
+        (unitNoise(i * 6 + 1) - 0.5) * 3.5,
+        (unitNoise(i * 6 + 2) - 0.5) * 3,
+        (unitNoise(i * 6 + 3) - 0.5) * 2.5,
       );
       const end = new THREE.Vector3(
-        (Math.random() - 0.5) * 3.5,
-        (Math.random() - 0.5) * 3,
-        (Math.random() - 0.5) * 2.5,
+        (unitNoise(i * 6 + 4) - 0.5) * 3.5,
+        (unitNoise(i * 6 + 5) - 0.5) * 3,
+        (unitNoise(i * 6 + 6) - 0.5) * 2.5,
       );
       result.push([start, end]);
     }
@@ -109,7 +114,7 @@ function NeuralLines({ mouseX, mouseY }) {
             <lineBasicMaterial
               color={i % 3 === 0 ? '#4F46E5' : i % 3 === 1 ? '#06B6D4' : '#7C3AED'}
               transparent
-              opacity={0.15 + Math.random() * 0.1}
+              opacity={0.15 + unitNoise(i + 901) * 0.1}
             />
           </line>
         );

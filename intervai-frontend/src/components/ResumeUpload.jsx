@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react';
-import { Upload, FileText, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Upload, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
 import api from '../services/api';
 
 export default function ResumeUpload({ onUploadSuccess }) {

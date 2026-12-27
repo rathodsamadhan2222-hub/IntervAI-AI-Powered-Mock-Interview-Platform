@@ -19,7 +19,6 @@ export default function CameraMonitor() {
   // Invoke face detection hook
   const {
     aiLoaded,
-    loadingError,
     faceState,
     bindVideoFeed,
     runDetection
@@ -33,7 +32,7 @@ export default function CameraMonitor() {
         previewVideoRef.current.srcObject = mediaStream;
       }
     }
-  }, [mediaStream, cameraState]);
+  }, [mediaStream, cameraState, bindVideoFeed]);
 
   // Continuously execute MediaPipe face landmarks detection loop (every 500ms)
   useEffect(() => {
@@ -52,7 +51,7 @@ export default function CameraMonitor() {
     }, 500); // Throttled every 500ms
 
     return () => clearInterval(interval);
-  }, [aiLoaded, mediaStream, cameraState, faceState]);
+  }, [aiLoaded, mediaStream, cameraState, faceState, runDetection]);
 
   // Determine indicator badges text and styles
   const getCameraStatusStyle = () => {

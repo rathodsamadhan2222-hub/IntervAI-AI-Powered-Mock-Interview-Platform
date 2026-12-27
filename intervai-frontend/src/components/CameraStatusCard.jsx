@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { Camera, CameraOff, Loader2 } from 'lucide-react';
 import { CAMERA_STATES } from '../services/CameraService';
 

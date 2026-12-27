@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { Play, Sparkles, AlertTriangle, Code2, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Play, FileText, ShieldAlert } from 'lucide-react';
 import api from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../hooks/useToast';
 
-export default function ResumeInterviewSetup({ profile, onUpdateProfile }) {
+export default function ResumeInterviewSetup({ profile }) {
   const [codingLanguage, setCodingLanguage] = useState(profile.coding_language || 'Python');
   const [experience, setExperience] = useState(profile.experience || 'Experienced');
   const [role, setRole] = useState(profile.role || '');
@@ -45,10 +45,10 @@ export default function ResumeInterviewSetup({ profile, onUpdateProfile }) {
     <div className="bg-white/40 border border-slate-100 rounded-3xl p-8 shadow-premium-sm backdrop-blur-md space-y-6">
       <div className="space-y-2">
         <h4 className="font-display font-extrabold text-slate-800 text-lg tracking-tight flex items-center gap-2">
-          <Sparkles size={20} className="text-primary" /> Setup Personalized Interview
+          <FileText size={18} className="text-slate-600" /> Set up a resume-based interview
         </h4>
         <p className="text-slate-500 text-sm font-medium">
-          Confirm details below. The AI interviewer will tailor questions around these fields.
+          Confirm the role, experience level, and coding language for this session.
         </p>
       </div>
 
@@ -114,16 +114,16 @@ export default function ResumeInterviewSetup({ profile, onUpdateProfile }) {
         <div className="flex items-center gap-3 max-w-sm text-slate-400">
           <ShieldAlert size={18} className="shrink-0 text-amber-500" />
           <p className="text-[10px] font-bold uppercase tracking-wider">
-            This interview contains a tailored technical discussion, coding round, and project details defense.
+            The session uses your saved resume details as interview context.
           </p>
         </div>
 
         <button
           onClick={handleStart}
           disabled={loading}
-          className="px-8 py-4 bg-gradient-premium hover:brightness-105 text-white font-bold rounded-2xl text-sm shadow-lg shadow-indigo-100 flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+          className="px-8 py-4 bg-primary hover:bg-primary-dark text-white font-medium rounded-lg text-sm flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
         >
-          <Play size={16} fill="white" /> {loading ? 'Compiling Session...' : 'Start Personalized Interview'}
+          <Play size={16} fill="white" /> {loading ? 'Starting…' : 'Start interview'}
         </button>
       </div>
     </div>

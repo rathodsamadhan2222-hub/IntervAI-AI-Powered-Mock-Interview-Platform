@@ -1,17 +1,20 @@
 /**
- * CodingEditor.jsx — Premium code editing component using Monaco Editor.
- * Encompasses language selector, code reset, fullscreen toggle, and action buttons.
+ * CodingEditor.jsx — Monaco editor with per-question draft persistence.
+ * Individual code submission is intentionally handled by the parent page so
+ * the candidate can submit the complete coding assessment in one action.
  */
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
-import { Play, Send, RotateCcw, Copy, ClipboardCheck, Maximize, Minimize } from 'lucide-react';
+import {
+  Play,
+  RotateCcw,
+  Copy,
+  ClipboardCheck,
+  Maximize,
+  Minimize,
+} from 'lucide-react';
 
-const LANGUAGE_KEYS = {
-  python: 'python',
-  javascript: 'javascript',
-  java: 'java',
-  cpp: 'cpp',
-};
+const LANGUAGE_KEYS = ['python', 'javascript', 'java', 'cpp'];
 
 const LANGUAGE_LABELS = {
   python: 'Python 3',
@@ -20,102 +23,165 @@ const LANGUAGE_LABELS = {
   cpp: 'C++ (GCC 6.3)',
 };
 
+const DEFAULT_CODES = {
+  python: 'def solution():\n    pass',
+  javascript: 'function solution() {\n    \n}',
+  java: 'public class Solution {\n    public void solution() {\n        \n    }\n}',
+  cpp: 'class Solution {\npublic:\n    void solution() {\n        \n    }\n};',
+};
+
+function parseStarterCodes(value) {
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : {};
+}
+
+function readLocalStorage(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (error) {
+    console.warn('[CodingEditor] Could not save the local draft:', error);
+  }
+}
+
 export default function CodingEditor({
   sessionId,
   activeQuestionId,
   starterCodes = {},
   onRun,
-  onSubmit,
   runLoading = false,
-  submitLoading = false,
 }) {
-  const [lang, setLang] = useState('python');
-  
-  const [codeMap, setCodeMap] = useState(() => {
-    const parsed = typeof starterCodes === 'string' ? JSON.parse(starterCodes) : starterCodes;
-    const defaults = {
-      python: parsed.python || 'def solution():\n    pass',
-      javascript: parsed.javascript || 'function solution() {\n    \n}',
-      java: parsed.java || 'public class Solution {\n    public void solution() {\n        \n    }\n}',
-      cpp: parsed.cpp || 'class Solution {\npublic:\n    void solution() {\n        \n    }\n};',
-    };
+  const codeStorageKey = `interv_save_${sessionId}_${activeQuestionId}`;
+  const languageStorageKey = `interv_lang_${sessionId}_${activeQuestionId}`;
+  const parsedStarterCodes = parseStarterCodes(starterCodes);
 
-    if (sessionId && activeQuestionId) {
-      const key = `interv_save_${sessionId}_${activeQuestionId}`;
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch (e) {
-          console.warn("Failed to parse saved code draft", e);
+  const [lang, setLang] = useState(() => {
+    const savedLanguage = readLocalStorage(languageStorageKey);
+    return LANGUAGE_KEYS.includes(savedLanguage) ? savedLanguage : 'python';
+  });
+
+  const [codeMap, setCodeMap] = useState(() => {
+    const defaults = Object.fromEntries(
+      LANGUAGE_KEYS.map((language) => [
+        language,
+        parsedStarterCodes[language] || DEFAULT_CODES[language],
+      ]),
+    );
+
+    const saved = readLocalStorage(codeStorageKey);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return { ...defaults, ...parsed };
         }
+      } catch (error) {
+        console.warn('[CodingEditor] Failed to parse saved code draft:', error);
       }
     }
+
     return defaults;
   });
 
-  // Auto-save changes to localStorage
-  useEffect(() => {
-    if (sessionId && activeQuestionId) {
-      const key = `interv_save_${sessionId}_${activeQuestionId}`;
-      localStorage.setItem(key, JSON.stringify(codeMap));
-    }
-  }, [codeMap, sessionId, activeQuestionId]);
-
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  
   const containerRef = useRef(null);
 
-  const activeCode = codeMap[lang];
+  const activeCode = codeMap[lang] ?? '';
+
+  // Persist drafts and the selected language independently for each question.
+  useEffect(() => {
+    writeLocalStorage(codeStorageKey, JSON.stringify(codeMap));
+  }, [codeMap, codeStorageKey]);
+
+  useEffect(() => {
+    writeLocalStorage(languageStorageKey, lang);
+  }, [lang, languageStorageKey]);
 
   const handleEditorChange = (value) => {
-    setCodeMap((prev) => ({
-      ...prev,
-      [lang]: value || '',
-    }));
+    const updated = {
+      ...codeMap,
+      [lang]: value ?? '',
+    };
+    setCodeMap(updated);
+    // Write synchronously so a final-submit click cannot race the React effect.
+    writeLocalStorage(codeStorageKey, JSON.stringify(updated));
   };
 
-  const handleLanguageChange = (e) => {
-    setLang(e.target.value);
+  const handleLanguageChange = (event) => {
+    const nextLanguage = event.target.value;
+    if (!LANGUAGE_KEYS.includes(nextLanguage)) return;
+    setLang(nextLanguage);
+    writeLocalStorage(languageStorageKey, nextLanguage);
   };
 
   const handleReset = () => {
-    const parsed = typeof starterCodes === 'string' ? JSON.parse(starterCodes) : starterCodes;
-    const defaultTemplate = parsed[lang] || '';
-    setCodeMap((prev) => ({
-      ...prev,
-      [lang]: defaultTemplate,
-    }));
+    const updated = {
+      ...codeMap,
+      [lang]: parsedStarterCodes[lang] || DEFAULT_CODES[lang],
+    };
+    setCodeMap(updated);
+    writeLocalStorage(codeStorageKey, JSON.stringify(updated));
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(activeCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const toggleFullscreen = () => {
-    if (!isFullscreen) {
-      if (containerRef.current?.requestFullscreen) {
-        containerRef.current.requestFullscreen();
-      }
-      setIsFullscreen(true);
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      }
-      setIsFullscreen(false);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(activeCode);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      console.warn('[CodingEditor] Clipboard access was unavailable.');
     }
   };
 
-  // Clean up window.define on unmount
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await containerRef.current?.requestFullscreen?.();
+      } else {
+        await document.exitFullscreen?.();
+      }
+    } catch (error) {
+      console.warn('[CodingEditor] Fullscreen request failed:', error);
+    }
+  };
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  // Clean up the AMD define collision only when Monaco has installed it.
   useEffect(() => {
     return () => {
       if (window.define && window.define.amd) {
         try {
           window.define = undefined;
-        } catch (e) {}
+        } catch {
+          // Monaco may already have replaced or locked the AMD loader.
+        }
       }
     };
   }, []);
@@ -124,7 +190,9 @@ export default function CodingEditor({
     if (window.define && window.define.amd) {
       try {
         window.define = undefined;
-      } catch (e) {}
+      } catch {
+        // Monaco may already have replaced or locked the AMD loader.
+      }
     }
   };
 
@@ -135,38 +203,33 @@ export default function CodingEditor({
         isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'relative'
       }`}
     >
-      {/* Editor Header Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-3 bg-[#181818] border-b border-white/5 select-none">
         <div className="flex items-center gap-3">
-          <label className="text-xs font-bold uppercase tracking-wider text-white/50">Language</label>
+          <label
+            htmlFor="coding-language"
+            className="text-xs font-bold uppercase tracking-wider text-white/50"
+          >
+            Language
+          </label>
           <select
+            id="coding-language"
             value={lang}
             onChange={handleLanguageChange}
             className="bg-[#2a2a2a] text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/10 outline-none focus:border-indigo-500 cursor-pointer"
           >
-            {Object.keys(LANGUAGE_KEYS).map((k) => (
-              <option key={k} value={k}>
-                {LANGUAGE_LABELS[k]}
+            {LANGUAGE_KEYS.map((language) => (
+              <option key={language} value={language}>
+                {LANGUAGE_LABELS[language]}
               </option>
             ))}
           </select>
-
-          <button
-            onClick={() => onSubmit(lang, activeCode)}
-            disabled={runLoading || submitLoading}
-            aria-label="Submit solution for AI evaluation"
-            className="bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 px-4 py-1.5 text-xs rounded-xl font-bold flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50 ml-1"
-          >
-            <Send size={13} className={submitLoading ? 'animate-spin' : ''} />
-            {submitLoading ? 'Evaluating...' : 'Submit Solution'}
-          </button>
         </div>
 
-        {/* Small Tool Buttons */}
         <div className="flex items-center gap-2">
           <button
-            onClick={() => onRun(lang, activeCode)}
-            disabled={runLoading || submitLoading}
+            type="button"
+            onClick={() => onRun?.(lang, activeCode)}
+            disabled={runLoading}
             aria-label="Run compiler test cases"
             className="btn-glass bg-white/5 hover:bg-white/10 text-white/90 border border-white/10 px-3.5 py-1.5 text-xs rounded-xl font-bold flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
           >
@@ -175,14 +238,21 @@ export default function CodingEditor({
           </button>
 
           <button
+            type="button"
             onClick={handleCopy}
             title="Copy Code"
             aria-label="Copy source code to clipboard"
             className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors"
           >
-            {copied ? <ClipboardCheck size={15} className="text-emerald-400" /> : <Copy size={15} />}
+            {copied ? (
+              <ClipboardCheck size={15} className="text-emerald-400" />
+            ) : (
+              <Copy size={15} />
+            )}
           </button>
+
           <button
+            type="button"
             onClick={handleReset}
             title="Reset to Template"
             aria-label="Reset code editor template"
@@ -190,7 +260,9 @@ export default function CodingEditor({
           >
             <RotateCcw size={15} />
           </button>
+
           <button
+            type="button"
             onClick={toggleFullscreen}
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             aria-label={isFullscreen ? 'Exit editor fullscreen' : 'Enter editor fullscreen'}
@@ -201,7 +273,6 @@ export default function CodingEditor({
         </div>
       </div>
 
-      {/* Editor Core */}
       <div className="flex-1 min-h-[350px] relative">
         <Editor
           height="100%"
@@ -216,6 +287,7 @@ export default function CodingEditor({
             lineNumbers: 'on',
             autoIndent: 'advanced',
             formatOnType: true,
+            scrollBeyondLastLine: false,
             scrollbar: {
               vertical: 'visible',
               horizontal: 'visible',
@@ -224,27 +296,13 @@ export default function CodingEditor({
         />
       </div>
 
-      {/* Run & Submit Footer Bar */}
       <div className="flex items-center justify-between px-6 py-3 bg-[#181818] border-t border-white/5 select-none">
-        <button
-          onClick={() => onRun(lang, activeCode)}
-          disabled={runLoading || submitLoading}
-          aria-label="Run compiler test cases"
-          className="btn-glass bg-white/5 hover:bg-white/10 text-white/90 border-white/10 px-5 py-2 text-xs rounded-xl font-bold flex items-center gap-2.5 transition-all active:scale-95 disabled:opacity-50"
-        >
-          <Play size={14} className={runLoading ? 'animate-spin' : ''} />
-          {runLoading ? 'Compiling...' : 'Run Code'}
-        </button>
-
-        <button
-          onClick={() => onSubmit(lang, activeCode)}
-          disabled={runLoading || submitLoading}
-          aria-label="Submit solution for AI evaluation"
-          className="bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 px-5 py-2 text-xs rounded-xl font-bold flex items-center gap-2.5 transition-all active:scale-95 disabled:opacity-50"
-        >
-          <Send size={14} className={submitLoading ? 'animate-spin' : ''} />
-          {submitLoading ? 'Evaluating...' : 'Submit Solution'}
-        </button>
+        <span className="text-[11px] text-white/45">
+          Draft saved automatically for this question.
+        </span>
+        <span className="text-[11px] font-semibold text-white/45">
+          Final submission is handled for the entire test.
+        </span>
       </div>
     </div>
   );

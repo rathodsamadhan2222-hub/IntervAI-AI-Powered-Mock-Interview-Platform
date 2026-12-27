@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useIntegrity } from '../hooks/useIntegrity';
 import { useFaceDetection } from '../hooks/useFaceDetection';
 import { CAMERA_STATES } from '../services/CameraService';
@@ -22,7 +22,6 @@ export default function InterviewIntegrityPanel() {
   // Bind custom face landmark estimation hooks
   const {
     aiLoaded,
-    loadingError,
     faceState,
     detectionConfidence,
     bindVideoFeed,
@@ -37,7 +36,7 @@ export default function InterviewIntegrityPanel() {
         previewVideoRef.current.srcObject = mediaStream;
       }
     }
-  }, [mediaStream, cameraState]);
+  }, [mediaStream, cameraState, bindVideoFeed]);
 
   // Decoupled continuous MediaPipe estimation loop running every 500ms
   useEffect(() => {
@@ -56,7 +55,7 @@ export default function InterviewIntegrityPanel() {
     }, 500); // Throttled every 500ms
 
     return () => clearInterval(interval);
-  }, [aiLoaded, mediaStream, cameraState, faceState]);
+  }, [aiLoaded, mediaStream, cameraState, faceState, runDetection]);
 
   const isLive = cameraState === CAMERA_STATES.CAMERA_CONNECTED;
 

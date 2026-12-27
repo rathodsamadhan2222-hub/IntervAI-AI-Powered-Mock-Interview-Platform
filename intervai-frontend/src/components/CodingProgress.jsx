@@ -26,7 +26,7 @@ export default function CodingProgress({ current = 1, total = 2, difficulty = 'e
             initial={{ width: 0 }}
             animate={{ width: `${pct}%` }}
             transition={{ duration: 0.5, ease: 'easeOut' }}
-            className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full"
+            className="h-full bg-primary rounded-full"
           />
         </div>
       </div>

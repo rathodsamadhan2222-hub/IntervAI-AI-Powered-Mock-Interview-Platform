@@ -6,38 +6,38 @@ export default {
     extend: {
       colors: {
         /* ── Premium Design Tokens ── */
-        "primary":    "#4F46E5",   // Indigo
-        "secondary":  "#06B6D4",   // Cyan
-        "accent":     "#8B5CF6",   // Violet
-        "background": "#FFFFFF",
-        "surface":    "#FAFAFA",
-        "border-subtle": "rgba(0, 0, 0, 0.04)",
-        "glass-bg":   "rgba(255, 255, 255, 0.7)",
-        "glass-border": "rgba(255, 255, 255, 0.6)",
-        "neural-glow": "rgba(79, 70, 229, 0.15)",
+        "primary":    "#315A7D",   // Restrained cobalt
+        "secondary":  "#64748B",   // Slate
+        "accent":     "#315A7D",   // Cobalt
+        "background": "#F5F7FA",
+        "surface":    "#FFFFFF",
+        "border-subtle": "rgba(15, 23, 42, 0.09)",
+        "glass-bg":   "#FFFFFF",
+        "glass-border": "rgba(15, 23, 42, 0.09)",
+        "neural-glow": "rgba(49, 90, 125, 0.08)",
 
         /* ── Keeping existing primary for compatibility ── */
-        "primary-dark": "#3730A3",
+        "primary-dark": "#24445F",
       },
       backgroundImage: {
-        "gradient-premium": "linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)",
-        "gradient-ai": "linear-gradient(135deg, #8B5CF6 0%, #4F46E5 100%)",
-        "mesh-premium": "radial-gradient(at 40% 20%, hsla(240,100%,85%,0.5) 0px, transparent 50%), radial-gradient(at 80% 0%, hsla(189,100%,85%,0.4) 0px, transparent 50%), radial-gradient(at 0% 50%, hsla(255,100%,90%,0.4) 0px, transparent 50%)",
+        "gradient-premium": "linear-gradient(135deg, #315A7D 0%, #315A7D 100%)",
+        "gradient-ai": "linear-gradient(135deg, #315A7D 0%, #315A7D 100%)",
+        "mesh-premium": "linear-gradient(135deg, #172A3B 0%, #203B53 100%)",
       },
       boxShadow: {
-        "premium-sm": "0 2px 4px rgba(0,0,0,0.02), 0 1px 0 rgba(0,0,0,0.02)",
-        "premium-md": "0 4px 20px rgba(0,0,0,0.04), 0 0 0 1px rgba(0,0,0,0.02)",
-        "premium-lg": "0 20px 40px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.02)",
-        "glass": "0 8px 32px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.8)",
-        "glass-lg": "0 32px 64px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.9)",
-        "glow-primary": "0 0 20px rgba(79,70,229,0.3), 0 0 40px rgba(79,70,229,0.1)",
+        "premium-sm": "0 1px 2px rgba(15,23,42,0.04)",
+        "premium-md": "0 4px 16px rgba(15,23,42,0.05)",
+        "premium-lg": "0 8px 24px rgba(15,23,42,0.06)",
+        "glass": "0 1px 2px rgba(15,23,42,0.04)",
+        "glass-lg": "0 8px 24px rgba(15,23,42,0.06)",
+        "glow-primary": "0 1px 2px rgba(15,23,42,0.04)",
       },
       borderRadius: {
         "premium-sm": "8px",
         "premium-md": "16px",
         "premium-lg": "24px",
         "premium-xl": "32px",
-        "spatial": "48px",
+        "spatial": "20px",
       },
       spacing: {
         "unit": "4px",
@@ -48,13 +48,13 @@ export default {
         "section-gap": "128px",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        display: ["Outfit", "Inter", "sans-serif"],
-        mono: ["JetBrains Mono", "monospace"],
+        sans: ["IBM Plex Sans", "Inter", "system-ui", "sans-serif"],
+        display: ["IBM Plex Sans", "Inter", "sans-serif"],
+        mono: ["IBM Plex Mono", "JetBrains Mono", "monospace"],
       },
       transitionTimingFunction: {
-        "premium": "cubic-bezier(0.65, 0, 0.35, 1)",
-        "elastic": "cubic-bezier(0.68, -0.6, 0.32, 1.6)",
+        "premium": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "elastic": "cubic-bezier(0.22, 1, 0.36, 1)",
       },
       transitionDuration: {
         "premium": "300ms",

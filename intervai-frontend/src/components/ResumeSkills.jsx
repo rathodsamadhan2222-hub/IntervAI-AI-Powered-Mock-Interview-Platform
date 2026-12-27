@@ -1,5 +1,5 @@
-import React from 'react';
-import { Tag, X, Code2, Database, LayoutGrid, Cpu, Cloud, Settings } from 'lucide-react';
+
+import { X, Code2, Database, LayoutGrid, Cpu, Cloud, Settings } from 'lucide-react';
 
 export default function ResumeSkills({ skills, onRemoveSkill }) {
   // Group skills by category
@@ -12,11 +12,11 @@ export default function ResumeSkills({ skills, onRemoveSkill }) {
 
   const getCategoryIcon = (category) => {
     const catLower = category.toLowerCase();
-    if (catLower.includes('language')) return <Code2 size={16} className="text-blue-500" />;
-    if (catLower.includes('framework')) return <Cpu size={16} className="text-purple-500" />;
-    if (catLower.includes('database') || catLower.includes('db')) return <Database size={16} className="text-cyan-500" />;
-    if (catLower.includes('cloud')) return <Cloud size={16} className="text-emerald-500" />;
-    if (catLower.includes('devops') || catLower.includes('tool')) return <Settings size={16} className="text-orange-500" />;
+    if (catLower.includes('language')) return <Code2 size={16} className="text-slate-500" />;
+    if (catLower.includes('framework')) return <Cpu size={16} className="text-slate-500" />;
+    if (catLower.includes('database') || catLower.includes('db')) return <Database size={16} className="text-slate-500" />;
+    if (catLower.includes('cloud')) return <Cloud size={16} className="text-slate-500" />;
+    if (catLower.includes('devops') || catLower.includes('tool')) return <Settings size={16} className="text-slate-500" />;
     return <LayoutGrid size={16} className="text-slate-500" />;
   };
 
@@ -31,14 +31,14 @@ export default function ResumeSkills({ skills, onRemoveSkill }) {
           {Object.entries(categories).map(([category, items]) => (
             <div 
               key={category} 
-              className="bg-white/40 border border-slate-100 rounded-3xl p-6 shadow-premium-sm backdrop-blur-md space-y-4"
+              className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
             >
-              <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
-                <div className="w-8 h-8 rounded-xl bg-slate-50 flex items-center justify-center">
+              <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+                <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center">
                   {getCategoryIcon(category)}
                 </div>
                 <h4 className="font-display font-bold text-slate-800 text-sm">{category}</h4>
-                <span className="text-[10px] font-black bg-indigo-50 text-primary px-2 py-0.5 rounded-lg ml-auto">
+                <span className="text-[10px] font-black bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg ml-auto">
                   {items.length}
                 </span>
               </div>
@@ -47,7 +47,7 @@ export default function ResumeSkills({ skills, onRemoveSkill }) {
                 {items.map((skill) => (
                   <div
                     key={skill.id}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-xs font-bold text-slate-600 hover:border-red-200 hover:bg-red-50/30 transition-all duration-300 group"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-100 text-xs font-bold text-slate-600 hover:border-red-200 hover:bg-red-50/30 transition-colors group"
                   >
                     <span>{skill.name}</span>
                     <button

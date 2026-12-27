@@ -1,8 +1,7 @@
-import { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import api from '../services/api';
 import { useCamera } from '../hooks/useCamera';
-
-const IntegrityContext = createContext(null);
+import { IntegrityContext } from './integrityContext';
 
 const PENALTIES = {
   // Minor
@@ -34,7 +33,7 @@ export function IntegrityProvider({ children }) {
   const [sessionId, setSessionId] = useState(null);
   const [integrityScore, setIntegrityScore] = useState(100);
   const [warnings, setWarnings] = useState([]);
-  const [activeEvents, setActiveEvents] = useState([]);
+  const [warningSequence, setWarningSequence] = useState(0);
   
   // Warning policy states (max 2 warning modals)
   const [warningsCount, setWarningsCount] = useState(0);
@@ -59,7 +58,7 @@ export function IntegrityProvider({ children }) {
   }, [warningModal]);
 
   // Push event to backend and subtract penalty points locally
-  const reportIntegrityEvent = async (type, customDesc = null, confidence = 1.0) => {
+  const reportIntegrityEvent = useCallback(async (type, customDesc = null, confidence = 1.0) => {
     const sessId = sessionRef.current;
     if (!sessId) return;
 
@@ -78,11 +77,9 @@ export function IntegrityProvider({ children }) {
 
     // Warning policy popup control
     let warningIssued = false;
-    let newWarningCount = warningsCountRef.current;
-
     if (warningsCountRef.current < 2) {
       warningIssued = true;
-      newWarningCount = warningsCountRef.current + 1;
+      const newWarningCount = warningsCountRef.current + 1;
       warningsCountRef.current = newWarningCount;
       setWarningsCount(newWarningCount);
       setWarningModal(newWarningCount === 1 ? 'warning1' : 'warning2');
@@ -106,6 +103,7 @@ export function IntegrityProvider({ children }) {
 
     const newWarning = `${rule.description} (Penalty: -${rule.penalty})`;
     setWarnings((prev) => [newWarning, ...prev.slice(0, 4)]);
+    setWarningSequence((prev) => prev + 1);
 
     try {
       await api.post(
@@ -115,14 +113,13 @@ export function IntegrityProvider({ children }) {
     } catch (err) {
       console.error('[IntegrityProvider] Failed to log event:', err);
     }
-  };
+  }, []);
 
   // Start monitoring hooks
-  const startMonitoring = (targetSessionId) => {
+  const startMonitoring = useCallback((targetSessionId) => {
     setSessionId(targetSessionId);
     setIntegrityScore(100);
     setWarnings([]);
-    setActiveEvents([]);
     setWarningsCount(0);
     setWarningModal(null);
     warningsCountRef.current = 0;
@@ -196,11 +193,11 @@ export function IntegrityProvider({ children }) {
     };
 
     // Request camera feed initialization from independent service hook
-    startCamera();
-  };
+    void startCamera();
+  }, [reportIntegrityEvent, startCamera]);
 
   // Stop monitoring and clean up all listeners
-  const stopMonitoring = () => {
+  const stopMonitoring = useCallback(() => {
     setSessionId(null);
 
     const handlers = sessionRef.current_handlers;
@@ -218,11 +215,11 @@ export function IntegrityProvider({ children }) {
 
     // Stop and release camera tracks
     stopCamera();
-  };
+  }, [stopCamera]);
 
-  const clearActiveWarning = () => {
+  const clearActiveWarning = useCallback(() => {
     setWarningModal(null);
-  };
+  }, []);
 
   return (
     <IntegrityContext.Provider
@@ -231,6 +228,7 @@ export function IntegrityProvider({ children }) {
         stopMonitoring,
         integrityScore,
         warnings,
+        warningSequence,
         reportIntegrityEvent,
         warningsCount,
         warningModal,
@@ -245,12 +243,4 @@ export function IntegrityProvider({ children }) {
       {children}
     </IntegrityContext.Provider>
   );
-}
-
-export function useIntegrity() {
-  const context = useContext(IntegrityContext);
-  if (!context) {
-    throw new Error('useIntegrity must be used within an IntegrityProvider');
-  }
-  return context;
 }

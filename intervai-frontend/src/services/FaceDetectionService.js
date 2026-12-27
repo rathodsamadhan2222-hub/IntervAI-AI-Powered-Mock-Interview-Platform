@@ -16,7 +16,7 @@ export const FACE_STATES = {
 };
 
 export const FaceDetectionService = {
-  drawFaceBox(ctx, box, canvasWidth, canvasHeight, confidence) {
+  drawFaceBox(ctx, box, canvasWidth, canvasHeight) {
     if (!ctx || !box) return;
     
     const scaleX = canvasWidth / 320;

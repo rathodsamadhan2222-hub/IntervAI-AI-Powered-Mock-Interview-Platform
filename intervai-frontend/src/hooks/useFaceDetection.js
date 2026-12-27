@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { loadAIScripts } from '../services/CameraIntegrityService';
 import { FaceDetectionService, FACE_STATES } from '../services/FaceDetectionService';
 import { CAMERA_STATES } from '../services/CameraService';
@@ -9,8 +9,13 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
   const [aiInitError, setAiInitError] = useState(null);
   const [aiLoadingStatus, setAiLoadingStatus] = useState('loading_scripts'); // 'loading_scripts' | 'loading_model' | 'ready' | 'failed'
   
-  const [faceState, setFaceState] = useState(FACE_STATES.PAUSED);
-  const [detectionConfidence, setDetectionConfidence] = useState(0);
+  const [detectedFaceState, setDetectedFaceState] = useState(FACE_STATES.PAUSED);
+  const [detectedConfidence, setDetectedConfidence] = useState(0);
+  const cameraActive = cameraState === CAMERA_STATES.CAMERA_CONNECTED && Boolean(mediaStream);
+  const faceState = cameraActive
+    ? (detectedFaceState === FACE_STATES.PAUSED ? FACE_STATES.SEARCHING : detectedFaceState)
+    : FACE_STATES.PAUSED;
+  const detectionConfidence = cameraActive ? detectedConfidence : 0;
   const [initTrigger, setInitTrigger] = useState(0);
 
   const videoRef = useRef(null);
@@ -21,11 +26,11 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
   const faceDetectorRef = useRef(null);
   const objectDetectorRef = useRef(null);
 
-  const lastFaceTimeRef = useRef(Date.now());
+  const lastFaceTimeRef = useRef(0);
   const consecutiveEyesClosedRef = useRef(0);
   const consecutiveHeadTurnedRef = useRef(0);
 
-  const logFaceStateChange = (newState) => {
+  const logFaceStateChange = useCallback((newState) => {
     if (lastStateLoggedRef.current === newState) return;
     lastStateLoggedRef.current = newState;
 
@@ -38,17 +43,17 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
     } else if (newState === FACE_STATES.SEARCHING) {
       console.log('[Face] Searching...');
     }
-  };
+  }, []);
 
   // Automatic restart on detector crash
-  const handleDetectorCrash = () => {
+  const handleDetectorCrash = useCallback(() => {
     console.warn('[Face] Detector crashed, restarting...');
     setAiLoaded(false);
     faceDetectorRef.current = null;
     setTimeout(() => {
       setInitTrigger((prev) => prev + 1);
     }, 1500);
-  };
+  }, []);
 
   // 1. Initialize TFJS & MediaPipe models
   useEffect(() => {
@@ -60,7 +65,7 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
       if (faceDetectorRef.current) {
         setAiLoaded(true);
         setAiLoadingStatus('ready');
-        setFaceState(FACE_STATES.SEARCHING);
+        setDetectedFaceState(FACE_STATES.SEARCHING);
         logFaceStateChange(FACE_STATES.SEARCHING);
         return;
       }
@@ -82,7 +87,7 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
           setAiInitError(err.message || 'MediaPipe scripts failed to load.');
           setLoadingError(true);
           setAiLoadingStatus('failed');
-          setFaceState(FACE_STATES.PAUSED);
+          setDetectedFaceState(FACE_STATES.PAUSED);
         }
         return;
       }
@@ -94,7 +99,7 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
       let lastError = null;
 
       const faceModel = window.faceLandmarksDetection.SupportedModels.MediaPipeFaceMesh;
-      
+
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
           console.log(`[Face] Loading Face Model (Attempt ${attempt}/3)...`);
@@ -128,7 +133,7 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
           setAiInitError(lastError?.message || 'Face model download failed after 3 attempts.');
           setLoadingError(true);
           setAiLoadingStatus('failed');
-          setFaceState(FACE_STATES.PAUSED);
+          setDetectedFaceState(FACE_STATES.PAUSED);
         }
         return;
       }
@@ -145,7 +150,7 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
         objectDetectorRef.current = objectDetector;
         setAiLoaded(true);
         setAiLoadingStatus('ready');
-        setFaceState(FACE_STATES.SEARCHING);
+        setDetectedFaceState(FACE_STATES.SEARCHING);
         logFaceStateChange(FACE_STATES.SEARCHING);
       }
     }
@@ -158,59 +163,27 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
     return () => {
       active = false;
     };
-  }, [initTrigger]);
+  }, [initTrigger, logFaceStateChange]);
 
-  // 2. Monitor camera status state transitions
+  // 2. Track camera transitions without synchronously setting React state in an effect.
   useEffect(() => {
-    if (cameraState !== CAMERA_STATES.CAMERA_CONNECTED || !mediaStream) {
-      setFaceState(FACE_STATES.PAUSED);
-      setDetectionConfidence(0);
+    if (!cameraActive) {
+      lastFaceTimeRef.current = 0;
       consecutiveEyesClosedRef.current = 0;
       consecutiveHeadTurnedRef.current = 0;
-    } else {
-      if (faceState === FACE_STATES.PAUSED) {
-        setFaceState(FACE_STATES.SEARCHING);
-        logFaceStateChange(FACE_STATES.SEARCHING);
-      }
-    }
-  }, [cameraState, mediaStream, aiLoaded]);
-
-  // 3. Recursive requestAnimationFrame loop running frame detection
-  useEffect(() => {
-    let active = true;
-    let requestFrameId = null;
-    let lastDetectionTime = 0;
-
-    const loop = async () => {
-      if (!active) return;
-
-      if (cameraState === CAMERA_STATES.CAMERA_CONNECTED && mediaStream && aiLoaded) {
-        const now = Date.now();
-        // Run detection every 350ms to throttle expensive inference
-        if (now - lastDetectionTime >= 350) {
-          lastDetectionTime = now;
-          await runDetection(overlayCanvasRef?.current);
-        }
-      }
-      
-      requestFrameId = requestAnimationFrame(loop);
-    };
-
-    if (aiLoaded && cameraState === CAMERA_STATES.CAMERA_CONNECTED) {
-      startDetectionLoggedRef.current = false;
-      requestFrameId = requestAnimationFrame(loop);
+      return;
     }
 
-    return () => {
-      active = false;
-      if (requestFrameId) {
-        cancelAnimationFrame(requestFrameId);
-      }
-    };
-  }, [aiLoaded, cameraState, mediaStream]);
+    if (lastFaceTimeRef.current === 0) {
+      lastFaceTimeRef.current = Date.now();
+    }
+    if (detectedFaceState === FACE_STATES.PAUSED) {
+      logFaceStateChange(FACE_STATES.SEARCHING);
+    }
+  }, [cameraActive, detectedFaceState, logFaceStateChange]);
 
   // 4. Inference execution logic
-  const runDetection = async (overlayCanvas) => {
+  const runDetection = useCallback(async (overlayCanvas) => {
     // If not fully connected or loaded, skip detection entirely and clear canvas
     if (cameraState !== CAMERA_STATES.CAMERA_CONNECTED || !mediaStream || !aiLoaded) {
       if (overlayCanvas) {
@@ -230,7 +203,7 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
 
     // Check if the HTML video player has actual frames buffered (readyState >= HAVE_CURRENT_DATA)
     if (vEl.readyState < 2) {
-      setFaceState(FACE_STATES.SEARCHING);
+      setDetectedFaceState(FACE_STATES.SEARCHING);
       logFaceStateChange(FACE_STATES.SEARCHING);
       return;
     }
@@ -279,7 +252,6 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
             overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
           }
         } else {
-          lastFaceTimeRef.current = Date.now();
           activeStatus = FACE_STATES.FACE_DETECTED;
           onClearWarning?.();
 
@@ -295,6 +267,9 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
             box.yMax > 230;
 
           if (isOutOfFrame) {
+            if (lastFaceTimeRef.current === 0) {
+              lastFaceTimeRef.current = Date.now();
+            }
             const elapsed = Date.now() - lastFaceTimeRef.current;
             if (elapsed > 3000) {
               activeStatus = FACE_STATES.NO_FACE;
@@ -306,9 +281,10 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
               overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
             }
           } else {
+            lastFaceTimeRef.current = Date.now();
             // Face is centered: Draw bounding box overlay green rectangle and text
             if (overlayCanvas && overlayCtx) {
-              FaceDetectionService.drawFaceBox(overlayCtx, box, overlayCanvas.width, overlayCanvas.height, activeConf);
+              FaceDetectionService.drawFaceBox(overlayCtx, box, overlayCanvas.width, overlayCanvas.height);
             }
 
             // Pose classifications
@@ -345,23 +321,59 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
         }
       }
 
-      setFaceState(activeStatus);
+      setDetectedFaceState(activeStatus);
       logFaceStateChange(activeStatus);
-      setDetectionConfidence(activeConf);
+      setDetectedConfidence(activeConf);
     } catch (err) {
       console.error('[Face] Detector exception during frame run:', err);
       handleDetectorCrash();
     }
-  };
+  }, [cameraState, mediaStream, aiLoaded, faceState, onIntegrityEvent, onClearWarning, logFaceStateChange, handleDetectorCrash]);
 
-  const bindVideoFeed = (streamElement) => {
+  // 3. Recursive requestAnimationFrame loop running frame detection
+  useEffect(() => {
+    let active = true;
+    let requestFrameId = null;
+    let lastDetectionTime = 0;
+
+    const loop = async () => {
+      if (!active) return;
+
+      if (cameraState === CAMERA_STATES.CAMERA_CONNECTED && mediaStream && aiLoaded) {
+        const now = Date.now();
+        // Run detection every 350ms to throttle expensive inference
+        if (now - lastDetectionTime >= 350) {
+          lastDetectionTime = now;
+          await runDetection(overlayCanvasRef?.current);
+        }
+      }
+
+      requestFrameId = requestAnimationFrame(loop);
+    };
+
+    if (aiLoaded && cameraState === CAMERA_STATES.CAMERA_CONNECTED) {
+      startDetectionLoggedRef.current = false;
+      requestFrameId = requestAnimationFrame(loop);
+    }
+
+    return () => {
+      active = false;
+      if (requestFrameId) {
+        cancelAnimationFrame(requestFrameId);
+      }
+    };
+  }, [aiLoaded, cameraState, mediaStream, overlayCanvasRef, runDetection]);
+
+  const bindVideoFeed = useCallback((streamElement) => {
     if (!streamElement) return;
 
     if (videoRef.current) {
       try {
         videoRef.current.pause();
         videoRef.current.srcObject = null;
-      } catch (e) {}
+      } catch {
+        // The previous video element may already have been detached.
+      }
     }
 
     const video = document.createElement('video');
@@ -388,7 +400,7 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
     canvas.width = 320;
     canvas.height = 240;
     canvasRef.current = canvas;
-  };
+  }, []);
 
   const retryInit = () => {
     console.log('[Face] Triggering manual retry of model load...');
@@ -401,8 +413,8 @@ export function useFaceDetection(mediaStream, cameraState, onIntegrityEvent, onC
       if (faceDetectorRef.current && typeof faceDetectorRef.current.close === 'function') {
         try {
           faceDetectorRef.current.close();
-        } catch (e) {
-          // ignore
+        } catch {
+          // The detector may already be disposed by the browser.
         }
       }
       videoRef.current = null;

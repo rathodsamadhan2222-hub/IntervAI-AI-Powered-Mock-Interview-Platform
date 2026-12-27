@@ -1,12 +1,11 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AuthProvider }  from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext.jsx';
 import { IntegrityProvider } from './context/IntegrityProvider';
 import ProtectedRoute    from './components/ProtectedRoute';
 import ToastProvider     from './components/ToastProvider';
 import LoadingScreen     from './components/LoadingScreen';
-
 // ── Eagerly loaded (critical path — auth + landing) ────────────────────────
 import LandingPage       from './pages/LandingPage';
 import AuthPage          from './pages/AuthPage';

@@ -29,6 +29,7 @@ import api, { normaliseError } from './api';
 // ─────────────────────────────────────────────────────────────────────────────
 // getProfile
 // ─────────────────────────────────────────────────────────────────────────────
+
 /**
  * @returns {Promise<ProfileResponse>}
  */
@@ -44,15 +45,26 @@ export async function getProfile() {
 // ─────────────────────────────────────────────────────────────────────────────
 // updateProfile
 // ─────────────────────────────────────────────────────────────────────────────
+
 /**
  * @param {{ name: string, email: string }} data
  * @returns {Promise<ProfileResponse>}
  */
 export async function updateProfile({ name, email }) {
-  if (!name?.trim())  throw new Error('Name is required.');
-  if (!email?.trim()) throw new Error('Email is required.');
+  if (!name?.trim()) {
+    throw new Error('Name is required.');
+  }
+
+  if (!email?.trim()) {
+    throw new Error('Email is required.');
+  }
+
   try {
-    const res = await api.put('/users/profile', { name: name.trim(), email: email.trim() });
+    const res = await api.put('/users/profile', {
+      name: name.trim(),
+      email: email.trim(),
+    });
+
     return res.data;
   } catch (err) {
     throw normaliseError(err);
@@ -62,6 +74,7 @@ export async function updateProfile({ name, email }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // getProgress
 // ─────────────────────────────────────────────────────────────────────────────
+
 /**
  * Returns aggregated progress stats and per-domain breakdown.
  * Used by Dashboard (stat cards) and Profile (domain progress bars).
@@ -78,8 +91,9 @@ export async function getProgress() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// formatProgress  (pure helper — no network call)
+// formatProgress (pure helper — no network call)
 // ─────────────────────────────────────────────────────────────────────────────
+
 /**
  * Formats raw ProgressResponse values for display.
  *
@@ -88,18 +102,37 @@ export async function getProgress() {
  */
 export function formatProgress(progress) {
   if (!progress) {
-    return { totalSessions: '—', avgScore: '—', bestDomain: '—', streak: '—', domains: [] };
+    return {
+      totalSessions: '—',
+      avgScore: '—',
+      bestDomain: '—',
+      streak: '—',
+      domains: [],
+    };
   }
-  const capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '—';
+
+  const capitalize = (value) =>
+    value
+      ? value.charAt(0).toUpperCase() + value.slice(1)
+      : '—';
+
   return {
-    totalSessions : progress.total_sessions ?? '—',
-    avgScore      : progress.avg_overall != null
-      ? `${Number(progress.avg_overall).toFixed(1)}/10`
-      : '—',
-    bestDomain    : capitalize(progress.best_domain),
-    streak        : progress.streak
-      ? `${progress.streak} day${progress.streak !== 1 ? 's' : ''}`
-      : '—',
-    domains       : progress.domains ?? [],
+    totalSessions: progress.total_sessions ?? '—',
+
+    avgScore:
+      progress.avg_overall != null
+        ? `${Number(progress.avg_overall).toFixed(1)}/10`
+        : '—',
+
+    bestDomain: capitalize(progress.best_domain),
+
+    // Preserve zero instead of displaying a dash.
+    streak:
+      progress.streak !== null && progress.streak !== undefined
+        ? `${progress.streak} day${progress.streak !== 1 ? 's' : ''}`
+        : '—',
+
+    // Preserve domain statistics for the Profile page.
+    domains: progress.domains ?? [],
   };
 }

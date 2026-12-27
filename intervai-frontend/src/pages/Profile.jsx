@@ -9,14 +9,35 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   User, Mail, Lock, Bell, LogOut, Edit3, Save, X,
   Shield, TrendingUp, Award, Activity, CheckCircle2,
-  Eye, EyeOff, Sparkles, ChevronRight, Calendar, Target
+  Eye, EyeOff, ChevronRight, Calendar, Target
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import GlassPanel from '../components/GlassPanel';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/authContext';
 import { getProfile, updateProfile, getProgress, formatProgress } from '../services/userService';
 import { useToast } from '../hooks/useToast';
 import GreetingHeader from '../components/GreetingHeader';
+
+function PasswordField({ label, field, form, show, onChange, onToggle }) {
+  return (
+    <div className="space-y-2">
+      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">{label}</label>
+      <div className="relative">
+        <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          type={show[field] ? 'text' : 'password'}
+          value={form[field]}
+          onChange={(event) => onChange(field, event.target.value)}
+          className="w-full pl-10 pr-10 py-3.5 bg-white border border-slate-100 rounded-2xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-primary/5 focus:border-primary/30 shadow-sm"
+        />
+        <button type="button" onClick={() => onToggle(field)}
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+          {show[field] ? <EyeOff size={15} /> : <Eye size={15} />}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // ── Change Password Modal ────────────────────────────────────────────────────
 function ChangePasswordModal({ onClose }) {
@@ -46,25 +67,6 @@ function ChangePasswordModal({ onClose }) {
     onClose();
   };
 
-  const Field = ({ label, field }) => (
-    <div className="space-y-2">
-      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">{label}</label>
-      <div className="relative">
-        <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          type={show[field] ? 'text' : 'password'}
-          value={form[field]}
-          onChange={e => setForm(p => ({ ...p, [field]: e.target.value }))}
-          className="w-full pl-10 pr-10 py-3.5 bg-white border border-slate-100 rounded-2xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-primary/5 focus:border-primary/30 shadow-sm"
-        />
-        <button type="button" onClick={() => setShow(p => ({ ...p, [field]: !p[field] }))}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-          {show[field] ? <EyeOff size={15} /> : <Eye size={15} />}
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -87,9 +89,15 @@ function ChangePasswordModal({ onClose }) {
           </button>
         </div>
         <div className="space-y-5">
-          <Field label="Current Password" field="current" />
-          <Field label="New Password" field="newPass" />
-          <Field label="Confirm New Password" field="confirm" />
+          <PasswordField label="Current Password" field="current" form={form} show={show}
+            onChange={(field, value) => setForm((previous) => ({ ...previous, [field]: value }))}
+            onToggle={(field) => setShow((previous) => ({ ...previous, [field]: !previous[field] }))} />
+          <PasswordField label="New Password" field="newPass" form={form} show={show}
+            onChange={(field, value) => setForm((previous) => ({ ...previous, [field]: value }))}
+            onToggle={(field) => setShow((previous) => ({ ...previous, [field]: !previous[field] }))} />
+          <PasswordField label="Confirm New Password" field="confirm" form={form} show={show}
+            onChange={(field, value) => setForm((previous) => ({ ...previous, [field]: value }))}
+            onToggle={(field) => setShow((previous) => ({ ...previous, [field]: !previous[field] }))} />
         </div>
         <div className="flex gap-3 mt-8">
           <button
@@ -133,7 +141,7 @@ export default function Profile() {
         toast.error(err.message || 'Failed to load profile data.');
       })
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [user, toast]);
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.email.trim()) {
@@ -200,7 +208,7 @@ export default function Profile() {
         <Sidebar />
         <main className="flex-1 h-screen overflow-y-auto hide-scrollbar">
           {/* Header */}
-          <header className="h-20 px-10 flex items-center justify-between sticky top-0 z-30 bg-surface/80 backdrop-blur-md border-b border-border-subtle">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 sm:px-8">
             <GreetingHeader userName={user?.name} variant="compact" />
             <button
               onClick={handleLogout}
@@ -233,7 +241,7 @@ export default function Profile() {
                       ? 'bg-accent/10 text-accent'
                       : 'bg-primary/10 text-primary'
                   }`}>
-                    {user?.role === 'admin' ? 'Administrator' : 'Premium Member'}
+                    {user?.role === 'admin' ? 'Administrator' : 'Candidate'}
                   </span>
 
                   {/* Stats mini-grid */}
@@ -408,7 +416,10 @@ export default function Profile() {
                   ) : (
                     <div className="space-y-6">
                       {domainProgress.map((d, i) => {
-                        const pct = Math.min(100, ((d.avg_overall || 0) / 10) * 100);
+                        const avgOverall = d.avg_overall != null && Number.isFinite(Number(d.avg_overall))
+                          ? Math.max(0, Math.min(10, Number(d.avg_overall)))
+                          : null;
+                        const pct = avgOverall == null ? 0 : (avgOverall / 10) * 100;
                         return (
                           <motion.div
                             key={d.domain}
@@ -423,7 +434,7 @@ export default function Profile() {
                                   {d.sessions_count} session{d.sessions_count !== 1 ? 's' : ''}
                                 </span>
                                 <span className="text-sm font-black text-primary">
-                                  {Number(d.avg_overall || 0).toFixed(1)}<span className="text-xs text-slate-400 font-bold">/10</span>
+                                  {avgOverall == null ? '—' : avgOverall.toFixed(1)}<span className="text-xs text-slate-400 font-bold">/10</span>
                                 </span>
                               </div>
                             </div>

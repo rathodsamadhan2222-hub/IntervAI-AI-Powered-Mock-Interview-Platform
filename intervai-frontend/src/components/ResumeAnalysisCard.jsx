@@ -1,102 +1,71 @@
-import React from 'react';
-import { Award, CheckCircle2, AlertTriangle, Lightbulb } from 'lucide-react';
+import { Award, CheckCircle2, AlertTriangle } from 'lucide-react';
 
-export default function ResumeAnalysisCard({ score, strengths, weakAreas }) {
-  // Determine score color classes
-  const getScoreColor = (val) => {
-    if (val >= 85) return 'text-emerald-500 bg-emerald-50 border-emerald-100';
-    if (val >= 70) return 'text-indigo-500 bg-indigo-50 border-indigo-100';
-    return 'text-amber-500 bg-amber-50 border-amber-100';
-  };
+export default function ResumeAnalysisCard({ score, strengths = [], weakAreas = [] }) {
+  const strengthItems = Array.isArray(strengths) ? strengths : [];
+  const weakItems = Array.isArray(weakAreas) ? weakAreas : [];
+  const numericScore = score != null && Number.isFinite(Number(score))
+    ? Math.max(0, Math.min(100, Number(score)))
+    : null;
+  const circumference = 251.2;
 
   return (
-    <div className="grid lg:grid-cols-3 gap-8">
-      {/* Score Ring Panel */}
-      <div className="bg-white/40 border border-slate-100 rounded-3xl p-8 shadow-premium-sm backdrop-blur-md flex flex-col items-center justify-center text-center space-y-4">
-        <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-          <Award size={14} /> Resume Grade
+    <div className="grid gap-6 lg:grid-cols-3">
+      <section className="flex flex-col items-center justify-center space-y-4 rounded-2xl border border-slate-200 bg-white p-8 text-center">
+        <h4 className="flex items-center gap-2 text-sm font-medium text-slate-600">
+          <Award size={16} /> Resume score
         </h4>
-        
-        <div className="relative w-36 h-36 flex items-center justify-center">
-          {/* Outer circle track */}
-          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-            <circle
-              cx="50"
-              cy="50"
-              r="40"
-              stroke="#F1F5F9"
-              strokeWidth="8"
-              fill="transparent"
-            />
-            <circle
-              cx="50"
-              cy="50"
-              r="40"
-              stroke="url(#premiumGrad)"
-              strokeWidth="8"
-              fill="transparent"
-              strokeDasharray="251.2"
-              strokeDashoffset={251.2 - (251.2 * score) / 100}
-              strokeLinecap="round"
-              className="transition-all duration-1000 ease-out"
-            />
-            <defs>
-              <linearGradient id="premiumGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#6366f1" />
-                <stop offset="100%" stopColor="#4f46e5" />
-              </linearGradient>
-            </defs>
+        <div className="relative flex h-36 w-36 items-center justify-center">
+          <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="40" stroke="#E2E8F0" strokeWidth="8" fill="none" />
+            {numericScore != null && (
+              <circle
+                cx="50" cy="50" r="40" stroke="#315A7D" strokeWidth="8" fill="none"
+                strokeDasharray={circumference}
+                strokeDashoffset={circumference - (circumference * numericScore) / 100}
+                strokeLinecap="round"
+              />
+            )}
           </svg>
-          <div className="absolute flex flex-col items-center justify-center">
-            <span className="font-display font-extrabold text-3xl text-slate-800">{score}</span>
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Score</span>
+          <div className="absolute flex flex-col items-center">
+            <span className="text-3xl font-semibold tabular-nums text-slate-900">
+              {numericScore == null ? '—' : Math.round(numericScore)}
+            </span>
+            <span className="text-xs text-slate-500">{numericScore == null ? 'Unavailable' : 'out of 100'}</span>
           </div>
         </div>
-
-        <p className="text-slate-500 text-xs font-semibold leading-relaxed max-w-[200px]">
-          Based on technological alignment, layout clarity, and project descriptions.
+        <p className="max-w-[220px] text-sm leading-5 text-slate-500">
+          {numericScore == null ? 'No resume score was returned for this analysis.' : 'Score returned by the resume analysis.'}
         </p>
-      </div>
+      </section>
 
-      {/* Strengths & Weaknesses Panel */}
-      <div className="lg:col-span-2 space-y-6">
-        {/* Strengths */}
-        <div className="bg-white/40 border border-slate-100 rounded-3xl p-8 shadow-premium-sm backdrop-blur-md space-y-4">
-          <h4 className="text-xs font-black text-emerald-600 uppercase tracking-widest flex items-center gap-1.5">
-            <CheckCircle2 size={14} /> Profile Strengths
+      <div className="space-y-6 lg:col-span-2">
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <h4 className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <CheckCircle2 size={16} className="text-emerald-700" /> Profile strengths
           </h4>
-          <div className="space-y-3">
-            {strengths.length === 0 ? (
-              <p className="text-slate-400 text-xs font-medium">No distinct strengths identified yet.</p>
-            ) : (
-              strengths.map((str, idx) => (
-                <div key={idx} className="flex items-start gap-3">
-                  <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full shrink-0 mt-1.5" />
-                  <p className="text-slate-600 text-sm font-semibold leading-normal">{str}</p>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+          {strengthItems.length === 0 ? (
+            <p className="text-sm text-slate-500">No strengths were returned in this analysis.</p>
+          ) : strengths.map((item, index) => (
+            <div key={index} className="flex items-start gap-3 text-sm text-slate-700">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+              <p>{item}</p>
+            </div>
+          ))}
+        </section>
 
-        {/* Weak Areas */}
-        <div className="bg-white/40 border border-slate-100 rounded-3xl p-8 shadow-premium-sm backdrop-blur-md space-y-4">
-          <h4 className="text-xs font-black text-rose-500 uppercase tracking-widest flex items-center gap-1.5">
-            <AlertTriangle size={14} /> Recommended Growth Areas
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <h4 className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <AlertTriangle size={16} className="text-amber-700" /> Areas to review
           </h4>
-          <div className="space-y-3">
-            {weakAreas.length === 0 ? (
-              <p className="text-slate-400 text-xs font-medium">No growth gaps listed in profile.</p>
-            ) : (
-              weakAreas.map((weak, idx) => (
-                <div key={idx} className="flex items-start gap-3">
-                  <div className="w-1.5 h-1.5 bg-rose-400 rounded-full shrink-0 mt-1.5" />
-                  <p className="text-slate-600 text-sm font-semibold leading-normal">{weak}</p>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+          {weakItems.length === 0 ? (
+            <p className="text-sm text-slate-500">No improvement areas were returned in this analysis.</p>
+          ) : weakAreas.map((item, index) => (
+            <div key={index} className="flex items-start gap-3 text-sm text-slate-700">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600" />
+              <p>{item}</p>
+            </div>
+          ))}
+        </section>
       </div>
     </div>
   );

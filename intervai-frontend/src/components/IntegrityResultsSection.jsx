@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
-import { Shield, ShieldAlert, AlertTriangle, Clock, Activity, Zap } from 'lucide-react';
+import { Shield, AlertTriangle, Clock, Zap } from 'lucide-react';
 import GlassPanel from './GlassPanel';
 
 export default function IntegrityResultsSection({ sessionId }) {

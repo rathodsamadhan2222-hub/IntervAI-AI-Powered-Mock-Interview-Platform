@@ -1,7 +1,7 @@
-import React, { useRef, useMemo } from 'react';
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Sphere, MeshDistortMaterial, Float, Ring } from '@react-three/drei';
-import * as THREE from 'three';
+
 
 export default function MicOrb3D({ isRecording, pace = 0 }) {
   const meshRef = useRef();

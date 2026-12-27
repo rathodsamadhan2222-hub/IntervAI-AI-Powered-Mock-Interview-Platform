@@ -4,18 +4,17 @@
  * Preferences are stored in localStorage (no dedicated backend endpoint yet).
  * Change Password uses the same modal pattern as Profile.jsx.
  */
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bell, Moon, Mic, Cpu, Shield, Trash2, Download,
-  Lock, ChevronRight, Eye, EyeOff, Save, Check,
-  ToggleLeft, ToggleRight, Sliders, AlertTriangle, Sparkles,
-  LogOut, Globe, Code2, Users, Database, LayoutGrid, Monitor
+  Bell, Mic, Shield, Download,
+  Lock, Eye, Save, Check,
+  AlertTriangle, LogOut, Globe, Code2, Users, Database, LayoutGrid, Monitor
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import GlassPanel from '../components/GlassPanel';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/authContext';
 import { useToast } from '../hooks/useToast';
 
 const PREFS_KEY = 'intervai_prefs';
@@ -99,18 +98,16 @@ export default function Settings() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
-  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
-  const [saved, setSaved] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [activeSection, setActiveSection] = useState('notifications');
-
-  // Load persisted prefs
-  useEffect(() => {
+  const [prefs, setPrefs] = useState(() => {
     try {
       const stored = localStorage.getItem(PREFS_KEY);
-      if (stored) setPrefs(p => ({ ...p, ...JSON.parse(stored) }));
-    } catch { /* ignore */ }
-  }, []);
+      return stored ? { ...DEFAULT_PREFS, ...JSON.parse(stored) } : DEFAULT_PREFS;
+    } catch {
+      return DEFAULT_PREFS;
+    }
+  });
+  const [saved, setSaved] = useState(false);
+  const [activeSection, setActiveSection] = useState('notifications');
 
   const updatePref = (section, key, value) => {
     setPrefs(p => ({ ...p, [section]: { ...p[section], [key]: value } }));
@@ -120,7 +117,7 @@ export default function Settings() {
   const handleSave = () => {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     setSaved(true);
-    toast.success('Preferences saved!');
+    toast.success('Preferences saved.');
     setTimeout(() => setSaved(false), 3000);
   };
 
@@ -131,13 +128,10 @@ export default function Settings() {
     const a    = document.createElement('a');
     a.href = url; a.download = 'intervai-data-export.json';
     a.click(); URL.revokeObjectURL(url);
-    toast.success('Data exported!');
+    toast.success('Data exported.');
   };
 
-  const handleDeleteAccount = () => {
-    toast.info('Account deletion requires contacting support. This feature is coming soon.');
-    setShowDeleteConfirm(false);
-  };
+
 
   const SECTIONS = [
     { id: 'notifications', label: 'Notifications',    icon: Bell    },
@@ -152,10 +146,10 @@ export default function Settings() {
       <main className="flex-1 h-screen overflow-y-auto hide-scrollbar">
 
         {/* Header */}
-        <header className="h-20 px-10 flex items-center justify-between sticky top-0 z-30 bg-surface/80 backdrop-blur-md border-b border-border-subtle">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 sm:px-8">
           <div>
             <h1 className="text-2xl font-display font-bold text-slate-900 tracking-tight">Settings</h1>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em]">Preferences & Account Control</p>
+            <p className="text-sm text-slate-500">Preferences are saved in this browser</p>
           </div>
           <button
             onClick={handleSave}
@@ -166,7 +160,7 @@ export default function Settings() {
             }`}
           >
             {saved ? <Check size={15} /> : <Save size={15} />}
-            {saved ? 'Saved!' : 'Save Changes'}
+            {saved ? 'Saved' : 'Save changes'}
           </button>
         </header>
 
@@ -335,10 +329,10 @@ export default function Settings() {
                         <div className="p-5 bg-slate-50/70 rounded-2xl flex items-center justify-between">
                           <div>
                             <p className="text-sm font-bold text-slate-900">Password</p>
-                            <p className="text-xs text-slate-400 font-medium mt-0.5">Last changed: unknown</p>
+                            <p className="text-xs text-slate-400 font-medium mt-0.5">Password changes are not available in this version</p>
                           </div>
                           <button
-                            onClick={() => toast.info('Password change coming soon. Contact support if needed.')}
+                            onClick={() => toast.info('Password changes are not available in this version. Contact support if you need help.')}
                             className="flex items-center gap-2 text-sm font-bold text-primary hover:bg-primary/5 px-4 py-2 rounded-full transition-colors"
                           >
                             <Lock size={14} />
@@ -349,24 +343,24 @@ export default function Settings() {
                         <div className="p-5 bg-slate-50/70 rounded-2xl flex items-center justify-between">
                           <div>
                             <p className="text-sm font-bold text-slate-900">Two-Factor Authentication</p>
-                            <p className="text-xs text-slate-400 font-medium mt-0.5">Add an extra layer of security</p>
+                            <p className="text-xs text-slate-400 font-medium mt-0.5">Two-factor authentication is not available in this version</p>
                           </div>
                           <span className="text-[10px] px-3 py-1 rounded-full font-black uppercase tracking-widest bg-amber-50 text-amber-600">
-                            Coming Soon
+                            Not available
                           </span>
                         </div>
 
                         <div className="p-5 bg-slate-50/70 rounded-2xl flex items-center justify-between">
                           <div>
-                            <p className="text-sm font-bold text-slate-900">Active Sessions</p>
-                            <p className="text-xs text-slate-400 font-medium mt-0.5">Manage where you're logged in</p>
+                            <p className="text-sm font-bold text-slate-900">Current Session</p>
+                            <p className="text-xs text-slate-400 font-medium mt-0.5">Sign out of this device</p>
                           </div>
                           <button
                             onClick={() => { logout(); navigate('/login'); }}
                             className="flex items-center gap-2 text-sm font-bold text-red-500 hover:bg-red-50 px-4 py-2 rounded-full transition-colors"
                           >
                             <LogOut size={14} />
-                            Sign Out All
+                            Sign Out
                           </button>
                         </div>
                       </div>
@@ -384,7 +378,7 @@ export default function Settings() {
                         <div className="p-5 bg-slate-50/70 rounded-2xl flex items-center justify-between">
                           <div>
                             <p className="text-sm font-bold text-slate-900">Export My Data</p>
-                            <p className="text-xs text-slate-400 font-medium mt-0.5">Download all your interviews, scores, and preferences as JSON.</p>
+                            <p className="text-xs text-slate-400 font-medium mt-0.5">Download your account details and saved preferences as JSON.</p>
                           </div>
                           <button
                             onClick={handleExportData}
@@ -400,51 +394,15 @@ export default function Settings() {
                             <AlertTriangle size={16} className="text-red-500 shrink-0" />
                             <p className="text-sm font-bold text-slate-900">Delete Account</p>
                           </div>
-                          <p className="text-xs text-slate-400 font-medium mb-4 leading-relaxed">
-                            Permanently delete your account and all associated data. This action cannot be undone.
+                          <p className="text-xs text-slate-500 mb-4 leading-relaxed">
+                            Account deletion is not available in this version. Contact support to request removal of your account and associated data.
                           </p>
-                          {showDeleteConfirm ? (
-                            <div className="flex gap-3">
-                              <button
-                                onClick={handleDeleteAccount}
-                                className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors"
-                              >
-                                Yes, Delete Everything
-                              </button>
-                              <button
-                                onClick={() => setShowDeleteConfirm(false)}
-                                className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 border border-slate-200 hover:bg-slate-50 transition-colors"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setShowDeleteConfirm(true)}
-                              className="flex items-center gap-2 text-sm font-bold text-red-500 hover:bg-red-50 px-4 py-2 rounded-full transition-colors"
-                            >
-                              <Trash2 size={14} />
-                              Request Account Deletion
-                            </button>
-                          )}
+                          <p className="text-sm font-medium text-slate-500">Account deletion unavailable</p>
                         </div>
 
-                        {/* Privacy links */}
-                        <div className="grid grid-cols-2 gap-3 pt-2">
-                          {[
-                            { label: 'Privacy Policy', href: '#' },
-                            { label: 'Terms of Service', href: '#' },
-                          ].map(l => (
-                            <a
-                              key={l.label}
-                              href={l.href}
-                              className="flex items-center justify-between p-4 bg-white border border-border-subtle rounded-2xl text-sm font-bold text-slate-600 hover:text-primary hover:border-primary/20 transition-all shadow-premium-sm"
-                            >
-                              {l.label}
-                              <ChevronRight size={14} className="text-slate-300" />
-                            </a>
-                          ))}
-                        </div>
+                        <p className="border-t border-slate-200 pt-4 text-xs text-slate-500">
+                          Privacy policy and terms links are not available in this version.
+                        </p>
                       </div>
                     </GlassPanel>
                   </motion.div>

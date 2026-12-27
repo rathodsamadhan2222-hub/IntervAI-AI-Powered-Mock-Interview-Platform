@@ -1,25 +1,28 @@
-import React from 'react';
-import { Layers, Box, Cpu, AlertCircle } from 'lucide-react';
+
+import { Layers, Cpu, AlertCircle } from 'lucide-react';
 
 export default function ResumeProjects({ projects }) {
   const getComplexityBadge = (complexity) => {
-    const norm = (complexity || 'medium').toLowerCase();
+    const norm = typeof complexity === 'string' ? complexity.toLowerCase() : '';
+    if (!['high', 'medium', 'low'].includes(norm)) {
+      return <span className="rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-500">Complexity unavailable</span>;
+    }
     if (norm === 'high') {
       return (
-        <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-500 rounded-xl border border-rose-100">
+        <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 rounded-md border border-slate-200">
           High Complexity
         </span>
       );
     }
     if (norm === 'medium') {
       return (
-        <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-violet-50 text-violet-500 rounded-xl border border-violet-100">
+        <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 rounded-md border border-slate-200">
           Medium Complexity
         </span>
       );
     }
     return (
-      <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-500 rounded-xl border border-emerald-100">
+      <span className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 rounded-md border border-slate-200">
         Low Complexity
       </span>
     );
@@ -68,7 +71,7 @@ export default function ResumeProjects({ projects }) {
                     {proj.technologies.map((tech, idx) => (
                       <span
                         key={idx}
-                        className="px-2 py-1 bg-indigo-50/50 text-indigo-600 rounded-lg text-[10.5px] font-bold"
+                        className="px-2 py-1 bg-slate-100 text-slate-600 rounded-md text-[10.5px] font-bold"
                       >
                         {tech}
                       </span>

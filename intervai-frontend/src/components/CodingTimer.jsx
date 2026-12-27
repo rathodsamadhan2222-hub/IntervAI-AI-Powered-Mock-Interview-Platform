@@ -2,13 +2,12 @@ import { Clock } from 'lucide-react';
 import useInterviewTimer from '../hooks/useInterviewTimer';
 
 export default function CodingTimer({ durationMinutes = 30, onTimeout }) {
-  const { timeLeft, tier, formattedTime } = useInterviewTimer({
+  const { tier, formattedTime } = useInterviewTimer({
     totalSeconds: durationMinutes * 60,
     isRunning: true,
     onTimeUp: onTimeout,
   });
 
-  const isLowTime = timeLeft < 300; // Less than 5 mins remaining
 
   return (
     <div

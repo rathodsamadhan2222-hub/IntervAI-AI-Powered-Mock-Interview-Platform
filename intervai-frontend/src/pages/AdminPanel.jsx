@@ -3,12 +3,11 @@
  * Preserves all data-fetching logic from adminService.
  * Visual layer upgraded to match the premium design system.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShieldCheck, Users, Activity, BarChart2, Database,
-  Cpu, Wifi, Server, CheckCircle2, XCircle, RefreshCw,
-  Download, ChevronRight, TrendingUp, Zap, Eye
+  Cpu, Wifi, Server, RefreshCw
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import GlassPanel from '../components/GlassPanel';
@@ -19,7 +18,7 @@ import { useToast } from '../hooks/useToast';
 function StatusBadge({ ok }) {
   return (
     <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ${ok ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
-      <div className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-red-500'} ${ok ? 'animate-pulse' : ''}`} />
+      <div className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-red-500'} `} />
       {ok ? 'Online' : 'Offline'}
     </div>
   );
@@ -42,26 +41,37 @@ export default function AdminPanel() {
   const [activeTab, setActiveTab] = useState('overview');
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadData = async (showLoader = true) => {
-    if (showLoader) setLoading(true);
-    else setRefreshing(true);
+  const loadData = useCallback(() => getAdminPanelData(), []);
+
+  const applyData = useCallback(({ stats: nextStats, users: nextUsers, health: nextHealth }) => {
+    setStats(nextStats);
+    setUsers(nextUsers);
+    setHealth(nextHealth);
+  }, []);
+
+  const refreshData = async () => {
+    setRefreshing(true);
     try {
-      const { stats, users, health } = await getAdminPanelData();
-      setStats(stats);
-      setUsers(users);
-      setHealth(health);
+      applyData(await loadData());
     } catch (err) {
       toast.error(err?.message || 'Failed to load admin data.');
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   };
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    let active = true;
+    loadData()
+      .then((data) => { if (active) applyData(data); })
+      .catch((err) => { if (active) toast.error(err?.message || 'Failed to load admin data.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [loadData, applyData, toast]);
 
   const statCards = buildAdminStatCards(stats);
   const allSystemsOk = health?.status === 'ok';
+  const healthStatusLabel = !health ? 'Checking system status' : (allSystemsOk ? 'All systems operational' : 'Service issues detected');
 
   const TABS = ['overview', 'users', 'system'];
 
@@ -77,27 +87,27 @@ export default function AdminPanel() {
       <main className="flex-1 h-screen overflow-y-auto hide-scrollbar">
 
         {/* Header */}
-        <header className="h-20 px-10 flex items-center justify-between sticky top-0 z-30 bg-surface/80 backdrop-blur-md border-b border-border-subtle">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 sm:px-8">
           <div className="flex items-center gap-4">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-premium flex items-center justify-center shadow-glow-primary">
-              <ShieldCheck size={22} className="text-white" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100">
+              <ShieldCheck size={20} className="text-slate-700" />
             </div>
             <div>
               <h1 className="text-2xl font-display font-bold text-slate-900 tracking-tight">Admin Center</h1>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em]">Platform Oversight & Control</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em]">Platform overview</p>
             </div>
           </div>
           <div className="flex items-center gap-4">
             <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold border ${
-              allSystemsOk
+              !health ? 'bg-slate-50 text-slate-600 border-slate-200' : allSystemsOk
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
                 : 'bg-red-50 text-red-600 border-red-100'
             }`}>
-              <div className={`w-2 h-2 rounded-full ${allSystemsOk ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-              {allSystemsOk ? 'All Systems Operational' : 'Issues Detected'}
+              <div className={`w-2 h-2 rounded-full ${!health ? 'bg-slate-400' : allSystemsOk ? 'bg-emerald-500' : 'bg-red-500'}`} />
+              {healthStatusLabel}
             </div>
             <button
-              onClick={() => loadData(false)}
+              onClick={refreshData}
               disabled={refreshing}
               className="btn-glass py-2 px-4 text-sm border-slate-200 flex items-center gap-2"
             >
@@ -107,7 +117,7 @@ export default function AdminPanel() {
           </div>
         </header>
 
-        <div className="p-10 max-w-7xl mx-auto space-y-10">
+        <div className="mx-auto max-w-7xl space-y-8 p-6 sm:p-8">
 
           {/* ── Stat Cards ─────────────────────────────────────────────────── */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
@@ -120,7 +130,7 @@ export default function AdminPanel() {
               ];
               const c = COLORS[i % COLORS.length];
               return (
-                <GlassPanel key={s.label} variant="flat" delay={i * 0.08} className="p-7 border-slate-50 shadow-premium-sm space-y-4">
+                <GlassPanel key={s.label} variant="flat" delay={i * 0.08} className="space-y-4 border-slate-200 p-5">
                   <div className={`w-11 h-11 ${c.bg} rounded-2xl flex items-center justify-center`}>
                     <Activity size={20} className={c.icon} />
                   </div>
@@ -165,14 +175,14 @@ export default function AdminPanel() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="grid grid-cols-1 lg:grid-cols-2 gap-8"
+                className="grid grid-cols-1 gap-8"
               >
                 {/* Domain Distribution */}
                 <GlassPanel variant="flat" className="p-8 border-slate-50 shadow-premium-sm">
                   <div className="flex items-center justify-between mb-7">
                     <div>
                       <h2 className="text-lg font-display font-bold text-slate-900 tracking-tight">Sessions by Domain</h2>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-0.5">Interview Distribution</p>
+                      <p className="mt-1 text-xs text-slate-500">Interview distribution</p>
                     </div>
                     <div className="w-9 h-9 rounded-xl bg-primary/5 flex items-center justify-center">
                       <BarChart2 size={16} className="text-primary" />
@@ -212,9 +222,9 @@ export default function AdminPanel() {
                   <div className="flex items-center justify-between mb-7">
                     <div>
                       <h2 className="text-lg font-display font-bold text-slate-900 tracking-tight">Recent Activity</h2>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-0.5">Live Platform Events</p>
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-0.5">Recent platform activity</p>
                     </div>
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <div className="h-2 w-2 rounded-full bg-emerald-500" />
                   </div>
                   {stats?.recent_activity?.length > 0 ? (
                     <div className="space-y-4">
@@ -269,10 +279,6 @@ export default function AdminPanel() {
                       <h2 className="text-lg font-display font-bold text-slate-900 tracking-tight">All Users</h2>
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-0.5">{users.length} total accounts</p>
                     </div>
-                    <button className="btn-glass py-2.5 px-5 text-sm border-slate-200 flex items-center gap-2">
-                      <Download size={14} />
-                      Export CSV
-                    </button>
                   </div>
 
                   {loading ? (
@@ -342,23 +348,23 @@ export default function AdminPanel() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="grid grid-cols-1 lg:grid-cols-2 gap-8"
+                className="grid grid-cols-1 gap-8"
               >
                 {/* System Health */}
                 <GlassPanel variant="flat" className="p-8 border-slate-50 shadow-premium-sm">
                   <div className="flex items-center justify-between mb-7">
                     <div>
                       <h2 className="text-lg font-display font-bold text-slate-900 tracking-tight">System Health</h2>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-0.5">Live Service Status</p>
+                      <p className="mt-1 text-xs text-slate-500">Service availability</p>
                     </div>
-                    <div className={`w-3 h-3 rounded-full ${allSystemsOk ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'}`} />
+                    <div className={`w-3 h-3 rounded-full ${allSystemsOk ? 'bg-emerald-500' : 'bg-red-500'}`} />
                   </div>
                   <div className="space-y-3">
                     {[
                       { label: 'FastAPI Backend', key: 'api' },
                       { label: 'MySQL Database',  key: 'database' },
-                      { label: 'OpenAI GPT-4o',   key: 'openai' },
-                      { label: 'Whisper STT',      key: 'whisper' },
+                      { label: 'OpenAI service', key: 'openai' },
+                      { label: 'Whisper speech service', key: 'whisper' },
                     ].map((s, i) => {
                       const ok = isServiceOnline(health, s.key);
                       const Icon = serviceIcons[s.key] || Server;
@@ -371,52 +377,18 @@ export default function AdminPanel() {
                           className="flex items-center justify-between p-4 bg-slate-50/70 rounded-2xl"
                         >
                           <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${ok ? 'bg-emerald-50' : 'bg-red-50'}`}>
-                              <Icon size={16} className={ok ? 'text-emerald-600' : 'text-red-500'} />
+                            <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${!health ? 'bg-slate-100' : ok ? 'bg-emerald-50' : 'bg-red-50'}`}>
+                              <Icon size={16} className={!health ? 'text-slate-500' : ok ? 'text-emerald-600' : 'text-red-500'} />
                             </div>
                             <span className="text-sm font-bold text-slate-900">{s.label}</span>
                           </div>
-                          <StatusBadge ok={ok} />
+                          {health ? <StatusBadge ok={ok} /> : <span className="text-xs text-slate-500">Checking</span>}
                         </motion.div>
                       );
                     })}
                   </div>
                 </GlassPanel>
 
-                {/* API Usage */}
-                <GlassPanel variant="flat" className="p-8 border-slate-50 shadow-premium-sm">
-                  <div className="flex items-center justify-between mb-7">
-                    <div>
-                      <h2 className="text-lg font-display font-bold text-slate-900 tracking-tight">API Usage</h2>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-0.5">Resource Consumption</p>
-                    </div>
-                    <div className="w-9 h-9 rounded-xl bg-primary/5 flex items-center justify-center">
-                      <TrendingUp size={16} className="text-primary" />
-                    </div>
-                  </div>
-                  <div className="space-y-6">
-                    {[
-                      { label: 'OpenAI Tokens Used', value: stats?.openai_tokens ?? '—', max: '1M',  pct: 12 },
-                      { label: 'Whisper Minutes',     value: stats?.whisper_minutes ?? '—', max: '500', pct: 8  },
-                      { label: 'Storage Used',        value: stats?.storage_mb ? `${stats.storage_mb} MB` : '—', max: '10 GB', pct: 5 },
-                    ].map((m, i) => (
-                      <motion.div key={m.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.09 }}>
-                        <div className="flex justify-between text-sm mb-2.5">
-                          <span className="font-bold text-slate-900">{m.label}</span>
-                          <span className="text-slate-400 font-bold text-xs">{m.value} / {m.max}</span>
-                        </div>
-                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <motion.div
-                            className="h-full bg-gradient-premium rounded-full"
-                            initial={{ width: 0 }}
-                            animate={{ width: `${m.pct}%` }}
-                            transition={{ duration: 0.8, delay: 0.2 + i * 0.09, ease: [0.16, 1, 0.3, 1] }}
-                          />
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </GlassPanel>
               </motion.div>
             )}
 

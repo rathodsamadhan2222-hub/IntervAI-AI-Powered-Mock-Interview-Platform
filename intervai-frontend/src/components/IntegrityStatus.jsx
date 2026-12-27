@@ -1,27 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Shield, ShieldAlert, AlertTriangle, X } from 'lucide-react';
-import { useIntegrity } from '../context/IntegrityProvider';
+import { useIntegrity } from '../context/integrityContext';
 
 export default function IntegrityStatus() {
-  const { integrityScore, warnings } = useIntegrity();
-  // Track how many warnings the user has already manually dismissed
-  const [dismissedCount, setDismissedCount] = useState(0);
-  const [activeAlert, setActiveAlert] = useState(null);
-
-  // Show banner only when there are MORE warnings than the user has dismissed
-  useEffect(() => {
-    if (warnings.length > dismissedCount) {
-      setActiveAlert(warnings[0]); // always show the latest
-    } else {
-      setActiveAlert(null);
-    }
-  }, [warnings, dismissedCount]);
+  const { integrityScore, warnings, warningSequence } = useIntegrity();
+  const [dismissedSequence, setDismissedSequence] = useState(0);
+  const activeAlert = warningSequence > dismissedSequence ? (warnings[0] ?? null) : null;
 
   const handleDismiss = () => {
-    // Bump dismissed count to exactly match current warnings — prevents re-show
-    setDismissedCount(warnings.length);
-    setActiveAlert(null);
+    setDismissedSequence(warningSequence);
   };
 
   // Determine indicator color based on score threshold

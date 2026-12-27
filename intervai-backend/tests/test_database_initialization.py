@@ -19,7 +19,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 def _test_environment(database_url: str) -> dict[str, str]:
     env = os.environ.copy()
     env["DATABASE_URL"] = database_url
-    env["SECRET_KEY"] = "test-secret-key-that-is-long-enough"
+    env["SECRET_KEY"] = "test-only-secret-key-for-database-initialization-tests-0123456789abcdef"
     env["OPENAI_API_KEY"] = ""
     return env
 

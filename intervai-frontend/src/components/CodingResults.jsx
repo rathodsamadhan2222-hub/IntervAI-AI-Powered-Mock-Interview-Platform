@@ -6,10 +6,8 @@
 import { useEffect, useState } from 'react';
 import Editor from '@monaco-editor/react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Brain, Code, CheckCircle, AlertTriangle, Sparkles, TrendingUp, ChevronDown, ChevronUp, Clock, Shield
-} from 'lucide-react';
-import GlassPanel from './GlassPanel';
+import { Brain, Code, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
+
 import { getCodingReport } from '../services/codingService';
 
 export default function CodingResults({ sessionId, dark = false }) {
@@ -24,7 +22,9 @@ export default function CodingResults({ sessionId, dark = false }) {
       if (window.define && window.define.amd) {
         try {
           window.define = undefined;
-        } catch (e) {}
+        } catch {
+          // Monaco may have already replaced or locked the AMD loader.
+        }
       }
     };
   }, []);
@@ -33,7 +33,9 @@ export default function CodingResults({ sessionId, dark = false }) {
     if (window.define && window.define.amd) {
       try {
         window.define = undefined;
-      } catch (e) {}
+      } catch {
+          // Monaco may have already replaced or locked the AMD loader.
+        }
     }
   };
 
@@ -60,7 +62,7 @@ export default function CodingResults({ sessionId, dark = false }) {
           transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }}
           className="w-8 h-8 border-3 border-indigo-500 border-t-transparent rounded-full mx-auto mb-4"
         />
-        <p className="text-sm font-medium">Extracting compiler reports...</p>
+        <p className="text-sm font-medium">Loading coding report…</p>
       </div>
     );
   }
@@ -75,42 +77,36 @@ export default function CodingResults({ sessionId, dark = false }) {
   }
 
   const { report, questions } = reportData;
+  const codingQuestions = Array.isArray(questions) ? questions : [];
 
   return (
     <div className="space-y-8 max-w-4xl w-full mx-auto select-none">
       
       {/* ─── Coding Round Hero Card ────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-[36px] bg-gradient-to-br from-indigo-900 to-slate-950 p-8 text-white shadow-xl">
-        <div className="absolute inset-0 bg-mesh-premium opacity-10 -z-10" />
-        <div className="absolute top-0 right-0 w-72 h-72 bg-indigo-500/10 blur-[80px] -z-10" />
-        
-        <div className="relative z-10 flex flex-col md:flex-row items-center gap-8 text-left">
+      <div className={`rounded-2xl border p-6 sm:p-8 ${dark ? 'border-white/10 bg-[#19191b] text-white' : 'border-slate-200 bg-white text-slate-900'}`}>
+        <div className="flex flex-col items-center gap-6 text-left md:flex-row">
           
           {/* Big Score Ring */}
-          <div className="w-32 h-32 rounded-full border-4 border-white/15 bg-white/5 flex flex-col items-center justify-center shrink-0 shadow-lg shadow-black/25">
-            <span className="text-3xl font-black tracking-tight">{Math.round(report.overall_coding_score)}</span>
-            <span className="text-[10px] font-black text-white/50 uppercase tracking-widest">Coding Score</span>
+          <div className={`flex h-32 w-32 shrink-0 flex-col items-center justify-center rounded-full border ${dark ? 'border-white/15 bg-white/5' : 'border-slate-200 bg-slate-50'}`}>
+            <span className="text-3xl font-semibold tabular-nums">{report.overall_coding_score != null && Number.isFinite(Number(report.overall_coding_score)) ? Math.round(Number(report.overall_coding_score)) : '—'}</span>
+            <span className={`text-xs ${dark ? 'text-white/60' : 'text-slate-500'}`}>Coding score</span>
           </div>
 
           <div className="flex-1 space-y-4">
-            <p className="text-white/50 text-[10px] font-black uppercase tracking-[0.3em]">Coding Performance Report</p>
+            <p className={`text-xs ${dark ? 'text-white/60' : 'text-slate-500'}`}>Coding performance report</p>
             
             <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-2 font-display font-black text-2xl px-5 py-1.5 rounded-2xl bg-white text-slate-900 shadow-xl">
-                Grade: {report.final_grade}
-              </span>
-              <span className="inline-flex items-center gap-2 font-display font-bold text-xs uppercase tracking-widest px-4 py-2.5 rounded-2xl bg-white/10 border border-white/10 text-white shadow-xl">
-                Hybrid Evaluation Completed
-              </span>
+              {report.final_grade && <span className={`rounded-lg border px-4 py-2 text-lg font-semibold ${dark ? 'border-white/10 bg-white/5 text-white' : 'border-slate-200 bg-slate-50 text-slate-900'}`}>Grade: {report.final_grade}</span>}
+              <span className={`rounded-lg border px-3 py-2 text-xs ${dark ? 'border-white/10 bg-white/5 text-white/70' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>Evaluation report</span>
             </div>
 
             {/* Verdict summary */}
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4.5 border border-white/10">
-              <p className="text-[10px] font-bold text-white/40 uppercase tracking-[0.25em] mb-2 flex items-center gap-1.5">
-                <Brain size={12} className="text-white/60" /> Reviewer Summary
+            <div className={`rounded-xl border p-4 ${dark ? 'border-white/10 bg-white/5' : 'border-slate-200 bg-slate-50'}`}>
+              <p className={`mb-2 flex items-center gap-2 text-xs font-medium ${dark ? 'text-white/60' : 'text-slate-500'}`}>
+                <Brain size={14} /> Reviewer summary
               </p>
-              <p className="text-sm text-white/80 leading-relaxed font-medium whitespace-pre-line">
-                {report.summary_feedback || 'Submission evaluation completed.'}
+              <p className={`whitespace-pre-line text-sm leading-relaxed ${dark ? 'text-white/80' : 'text-slate-700'}`}>
+                {report.summary_feedback || 'No summary feedback was returned for this coding round.'}
               </p>
             </div>
           </div>
@@ -124,7 +120,7 @@ export default function CodingResults({ sessionId, dark = false }) {
           Challenge Analysis Details
         </h3>
 
-        {questions.map((q, idx) => {
+        {codingQuestions.map((q, idx) => {
           const isExpanded = expandedIdx === idx;
           const currentTab = activeTabMap[idx] || 'review';
           const sub = q.submission;
@@ -156,11 +152,11 @@ export default function CodingResults({ sessionId, dark = false }) {
                       {q.title}
                     </h4>
                     <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-400 font-bold uppercase tracking-wider">
-                      <span className={q.difficulty.toLowerCase() === 'easy' ? 'text-emerald-500' : 'text-amber-500'}>
-                        {q.difficulty}
+                      <span className={(q.difficulty || '').toLowerCase() === 'easy' ? 'text-emerald-700' : 'text-slate-500'}>
+                        {q.difficulty || 'Difficulty not specified'}
                       </span>
                       <span>•</span>
-                      <span>Score: {sub?.evaluation ? Math.round(sub.evaluation.overall_score) : 0}/100</span>
+                      <span>Score: {sub?.evaluation?.overall_score != null && Number.isFinite(Number(sub.evaluation.overall_score)) ? `${Math.round(Number(sub.evaluation.overall_score))}/100` : 'Not scored'}</span>
                       {sub && (
                         <>
                           <span>•</span>
@@ -215,7 +211,7 @@ export default function CodingResults({ sessionId, dark = false }) {
                                   : 'text-slate-400 hover:text-slate-600'
                               }`}
                             >
-                              AI Code Review
+                              Code review
                             </button>
                             <button
                               onClick={() => setTab('candidate')}

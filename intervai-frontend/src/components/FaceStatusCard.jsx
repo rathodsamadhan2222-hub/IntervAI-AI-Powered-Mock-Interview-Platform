@@ -1,5 +1,5 @@
-import React from 'react';
-import { Eye, EyeOff, UserCheck, UserX, Loader2, Brain } from 'lucide-react';
+
+import { EyeOff, UserCheck, UserX, Loader2 } from 'lucide-react';
 import { FACE_STATES } from '../services/FaceDetectionService';
 
 export default function FaceStatusCard({ state }) {

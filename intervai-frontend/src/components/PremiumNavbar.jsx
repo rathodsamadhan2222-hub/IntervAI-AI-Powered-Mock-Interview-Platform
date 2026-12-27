@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Layout, User, LogIn, Menu, X, Sparkles, LogOut } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { Layout, User, LogIn, Menu, X, LogOut } from 'lucide-react';
+import { useAuth } from '../context/authContext';
 
 export default function PremiumNavbar() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -18,20 +18,17 @@ export default function PremiumNavbar() {
 
   const navLinks = [
     { name: 'Dashboard', path: '/dashboard', icon: Layout },
-    { name: 'Results', path: '/results', icon: Sparkles },
+    { name: 'Results', path: '/results', icon: Layout },
     { name: 'Profile', path: '/profile', icon: User },
   ];
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${isScrolled ? 'py-4' : 'py-8'}`}>
       <div className="max-w-7xl mx-auto px-6">
-        <div className={`glass flex items-center justify-between px-6 py-3 rounded-full transition-all duration-500 ${isScrolled ? 'shadow-premium-lg bg-white/90 backdrop-blur-xl' : 'bg-white/40 backdrop-blur-md'}`}>
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-sm">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 bg-gradient-premium rounded-xl flex items-center justify-center shadow-glow-primary group-hover:rotate-12 transition-transform duration-300">
-              <Sparkles className="text-white w-6 h-6" />
-            </div>
-            <span className="font-display text-2xl font-bold tracking-tight text-slate-900">IntervAI</span>
+            <span className="font-semibold text-lg tracking-tight text-slate-900">IntervAI</span>
           </Link>
 
           {/* Desktop Nav */}

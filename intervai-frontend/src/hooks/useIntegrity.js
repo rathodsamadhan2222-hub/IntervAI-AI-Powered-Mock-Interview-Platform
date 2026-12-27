@@ -1,4 +1,4 @@
-import { useIntegrity as useIntegrityContext } from '../context/IntegrityProvider';
+import { useIntegrity as useIntegrityContext } from '../context/integrityContext';
 
 export function useIntegrity() {
   return useIntegrityContext();

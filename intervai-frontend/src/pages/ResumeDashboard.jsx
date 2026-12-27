@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
-import { Sparkles, FileText, Upload, User, BarChart2, Briefcase, RefreshCw, Trash2, ArrowLeft } from 'lucide-react';
+import { ClipboardList, FileText, User, BarChart2, Briefcase, RefreshCw, Trash2, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import ResumeUpload from '../components/ResumeUpload';
@@ -9,7 +9,6 @@ import ResumeProjects from '../components/ResumeProjects';
 import ResumeAnalysisCard from '../components/ResumeAnalysisCard';
 import ResumeInterviewSetup from '../components/ResumeInterviewSetup';
 import { useToast } from '../hooks/useToast';
-import GreetingHeader from '../components/GreetingHeader';
 
 export default function ResumeDashboard() {
   const [profile, setProfile] = useState(null);
@@ -17,24 +16,22 @@ export default function ResumeDashboard() {
   const [activeTab, setActiveTab] = useState('profile');
   const toast = useToast();
 
-  const fetchProfile = async () => {
-    setLoading(true);
-    try {
-      const response = await api.get('/resume/profile');
-      setProfile(response.data);
-    } catch (err) {
-      if (err.response?.status !== 404) {
-        toast.error("Failed to load resume profile.");
-      }
-      setProfile(null);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchProfile = useCallback(() => api.get('/resume/profile'), []);
 
   useEffect(() => {
-    fetchProfile();
-  }, []);
+    let active = true;
+    fetchProfile()
+      .then((response) => { if (active) setProfile(response.data); })
+      .catch((err) => {
+        if (!active) return;
+        if (err.response?.status !== 404) {
+          toast.error('Failed to load resume profile.');
+        }
+        setProfile(null);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [fetchProfile, toast]);
 
   const handleRemoveSkill = async (skillId) => {
     try {
@@ -43,51 +40,38 @@ export default function ResumeDashboard() {
       });
       setProfile(response.data);
       toast.success("Skill removed successfully");
-    } catch (err) {
+    } catch {
       toast.error("Failed to remove skill");
     }
   };
 
-  const handleResetProfile = async () => {
+  const handleResetProfile = () => {
     if (!window.confirm("Are you sure you want to remove this resume profile? This cannot be undone.")) return;
-    try {
-      // Deleting active resume is done by resetting profile state on front, and uploading over on backend
-      setProfile(null);
-      toast.success("Resume profile reset successfully. Ready for new upload.");
-    } catch (err) {
-      toast.error("Failed to reset profile.");
-    }
-  };
-
-  const GLASS = {
-    background: 'rgba(255,255,255,0.75)',
-    backdropFilter: 'blur(32px) saturate(180%)',
-    WebkitBackdropFilter: 'blur(32px) saturate(180%)',
-    border: '1px solid rgba(255,255,255,0.6)',
+    // Resetting the frontend profile prepares the dashboard for a new upload.
+    setProfile(null);
+    toast.success("Resume profile reset successfully. Ready for new upload.");
   };
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20 relative overflow-hidden">
       {/* Decorative Blur Orbs */}
-      <div className="absolute top-[-20%] left-[-10%] w-96 h-96 bg-indigo-200/40 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-violet-200/30 rounded-full blur-[140px] pointer-events-none" />
 
       {/* Header Bar */}
-      <nav className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-8 px-6 py-3 rounded-full ring-1 ring-black/[0.03] shadow-premium bg-white/75 backdrop-blur-md border border-white/60">
+      <nav className="sticky top-0 z-50 flex w-full items-center gap-6 border-b border-slate-200 bg-white px-6 py-4">
         <Link to="/dashboard" className="flex items-center gap-2.5">
           <ArrowLeft size={16} className="text-slate-600 hover:text-indigo-600 transition-colors" />
           <span className="font-extrabold tracking-tight text-slate-900 text-sm">Back to Dashboard</span>
         </Link>
       </nav>
 
-      <div className="max-w-5xl mx-auto px-6 pt-28 space-y-10 relative z-10">
+      <div className="mx-auto max-w-5xl space-y-10 px-6 py-10 relative z-10">
         {/* Top Greeting */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-100/60 pb-8">
           <div className="space-y-1">
             <h1 className="font-display font-black text-3xl text-slate-800 tracking-tight flex items-center gap-2.5">
-              Resume Intelligence <span className="px-2.5 py-0.5 rounded-lg bg-indigo-50 border border-indigo-100 text-[10px] uppercase font-black tracking-widest text-primary shrink-0">Pro</span>
+              Resume analysis
             </h1>
-            <p className="text-slate-400 text-sm font-semibold">PERSONALIZED INTERVIEW ENGINE</p>
+            <p className="text-sm text-slate-500">Resume details used to guide interview preparation</p>
           </div>
           
           {profile && (
@@ -103,7 +87,7 @@ export default function ResumeDashboard() {
         {loading ? (
           <div className="h-64 flex flex-col items-center justify-center space-y-4">
             <RefreshCw size={36} className="animate-spin text-primary" />
-            <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Loading Candidate Profile...</p>
+            <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Loading resume profile</p>
           </div>
         ) : !profile ? (
           /* Empty Upload State */
@@ -111,7 +95,7 @@ export default function ResumeDashboard() {
             <div className="text-center space-y-2">
               <h3 className="font-display font-extrabold text-slate-850 text-xl">Get Started</h3>
               <p className="text-slate-500 text-sm leading-relaxed font-medium">
-                Upload your resume. The AI will extract your tech stack, analyze your project architecture complexity, and personalize the questions to behave like a real corporate interviewer.
+                Upload your resume. The system will extract resume details and use them as context for interview preparation.
               </p>
             </div>
             <ResumeUpload onUploadSuccess={(data) => setProfile(data)} />
@@ -120,7 +104,7 @@ export default function ResumeDashboard() {
           /* Active Profile Tab Layout */
           <div className="space-y-8 animate-fade-in">
             {/* Candidate Metadata Summary Card */}
-            <div className="rounded-[2.5rem] p-8 shadow-premium relative bg-white/70 backdrop-blur-md border border-white/60">
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="flex items-start gap-4">
                   <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 flex items-center justify-center text-primary shrink-0">
@@ -147,7 +131,7 @@ export default function ResumeDashboard() {
                 <div className="flex flex-col items-start md:items-end gap-1 shrink-0">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Target Role</span>
                   <span className="text-sm font-bold text-slate-700 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-100">
-                    {profile.target_role || profile.role || "Software Engineer"}
+                    {profile.target_role || profile.role || "Not set"}
                   </span>
                 </div>
               </div>
@@ -156,7 +140,7 @@ export default function ResumeDashboard() {
             {/* Dashboard Navigation Tabs */}
             <div className="flex items-center gap-2 border-b border-slate-200/50 pb-px">
               {[
-                { id: 'profile', label: 'Interview Setup', icon: <Sparkles size={14} /> },
+                { id: 'profile', label: 'Interview Setup', icon: <ClipboardList size={14} /> },
                 { id: 'skills', label: 'Skills Extracted', icon: <Briefcase size={14} /> },
                 { id: 'projects', label: 'Projects Defense', icon: <FileText size={14} /> },
                 { id: 'analysis', label: 'Resume Score', icon: <BarChart2 size={14} /> },

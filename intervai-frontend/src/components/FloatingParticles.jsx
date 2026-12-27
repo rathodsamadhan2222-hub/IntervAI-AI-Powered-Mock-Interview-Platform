@@ -1,6 +1,11 @@
-import React, { useRef, useMemo } from 'react';
+import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const unitNoise = (seed) => {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+};
 
 export default function FloatingParticles({ count = 800 }) {
   const points = useRef();
@@ -8,9 +13,9 @@ export default function FloatingParticles({ count = 800 }) {
   const particles = useMemo(() => {
     const temp = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      temp[i * 3] = (Math.random() - 0.5) * 25;
-      temp[i * 3 + 1] = (Math.random() - 0.5) * 25;
-      temp[i * 3 + 2] = (Math.random() - 0.5) * 25;
+      temp[i * 3] = (unitNoise(i * 3 + 1) - 0.5) * 25;
+      temp[i * 3 + 1] = (unitNoise(i * 3 + 2) - 0.5) * 25;
+      temp[i * 3 + 2] = (unitNoise(i * 3 + 3) - 0.5) * 25;
     }
     return temp;
   }, [count]);

@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Shield, ShieldAlert } from 'lucide-react';
-import { useIntegrity } from '../context/IntegrityProvider';
+import { useIntegrity } from '../context/integrityContext';
 
 export default function InterviewIntegrityBadge() {
   const { integrityScore } = useIntegrity();
@@ -21,13 +21,13 @@ export default function InterviewIntegrityBadge() {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         className={`pointer-events-auto flex items-center gap-2.5 px-4 py-2 border rounded-full shadow-premium-sm backdrop-blur-md transition-colors ${status.bg}`}
       >
-        <span className={`w-2 h-2 rounded-full ${status.dot} animate-pulse`} />
+        <span className={`h-2 w-2 rounded-full ${status.dot}`} />
         {integrityScore >= 85 ? (
           <Shield size={14} className="shrink-0" />
         ) : (
           <ShieldAlert size={14} className="shrink-0" />
         )}
-        <span className="text-[10px] font-bold uppercase tracking-wider">
+        <span className="text-xs font-medium">
           Integrity Score: <span className="font-extrabold">{integrityScore}</span>
         </span>
       </motion.div>

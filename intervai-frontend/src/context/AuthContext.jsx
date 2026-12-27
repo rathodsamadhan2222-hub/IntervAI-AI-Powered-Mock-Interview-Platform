@@ -24,7 +24,7 @@
  */
 
 import {
-  createContext, useContext, useReducer, useEffect, useCallback,
+  useReducer, useEffect, useCallback,
 } from 'react';
 import {
   login    as svcLogin,
@@ -35,6 +35,7 @@ import {
 } from '../services/authService';
 import { toastInfo } from '../hooks/useToast';
 import { tokenStore } from '../services/api';
+import { AuthContext } from './authContext';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // State shape + reducer
@@ -70,8 +71,6 @@ function authReducer(state, action) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Context
 // ─────────────────────────────────────────────────────────────────────────────
-const AuthContext = createContext(null);
-
 export function AuthProvider({ children }) {
   const [state, dispatch] = useReducer(authReducer, INITIAL);
 
@@ -191,13 +190,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Hook
-// ─────────────────────────────────────────────────────────────────────────────
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
-  return ctx;
 }

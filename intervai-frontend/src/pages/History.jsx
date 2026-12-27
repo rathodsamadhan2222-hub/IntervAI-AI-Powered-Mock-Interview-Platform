@@ -3,13 +3,13 @@
  * Connects to the real backend via getHistory() from interviewService.
  * Supports: search, domain filter, difficulty filter, status filter, sort, export.
  */
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  History as HistoryIcon, Filter, Search, Download, ChevronRight,
-  Activity, ArrowRight, ArrowUpDown, TrendingUp, TrendingDown,
-  CheckCircle2, Clock, XCircle, Calendar, BarChart2, Zap,
+  History as HistoryIcon, Filter, Search, Download,
+  Activity, ArrowRight, TrendingUp,
+  CheckCircle2, Clock, Calendar, BarChart2,
   ChevronDown, Plus, X, RefreshCw
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
@@ -29,7 +29,8 @@ const SORTS = [
 
 // ── Score Color ───────────────────────────────────────────────────────────────
 function scoreStyle(score) {
-  const n = Number(score || 0);
+  if (score == null || !Number.isFinite(Number(score))) return { color: 'text-slate-500', bg: 'bg-slate-100' };
+  const n = Number(score);
   if (n >= 8)  return { color: 'text-emerald-600', bg: 'bg-emerald-50' };
   if (n >= 6)  return { color: 'text-primary',     bg: 'bg-primary/5'  };
   if (n >= 4)  return { color: 'text-amber-600',   bg: 'bg-amber-50'   };
@@ -69,21 +70,27 @@ export default function History() {
   const [sort,       setSort]       = useState('newest');
   const [showFilters, setShowFilters] = useState(false);
 
-  const loadSessions = async (silent = false) => {
-    if (!silent) setLoading(true);
-    else setRefreshing(true);
+  const loadSessions = useCallback(() => getHistory(), []);
+
+  const refreshSessions = async () => {
+    setRefreshing(true);
     try {
-      const data = await getHistory();
-      setSessions(data);
+      setSessions(await loadSessions());
     } catch (err) {
       toast.error(err.message || 'Failed to load history.');
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   };
 
-  useEffect(() => { loadSessions(); }, []);
+  useEffect(() => {
+    let active = true;
+    loadSessions()
+      .then((data) => { if (active) setSessions(data); })
+      .catch((err) => { if (active) toast.error(err.message || 'Failed to load history.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [loadSessions, toast]);
 
   // ── Filter + Sort ──────────────────────────────────────────────────────────
   const filtered = useMemo(() => {
@@ -103,18 +110,34 @@ export default function History() {
     switch (sort) {
       case 'oldest':  out.sort((a, b) => new Date(a.started_at) - new Date(b.started_at)); break;
       case 'newest':  out.sort((a, b) => new Date(b.started_at) - new Date(a.started_at)); break;
-      case 'highest': out.sort((a, b) => (b.score || 0) - (a.score || 0));                 break;
-      case 'lowest':  out.sort((a, b) => (a.score || 0) - (b.score || 0));                 break;
+      case 'highest':
+        out.sort((a, b) => {
+          const scoreA = a.score != null && Number.isFinite(Number(a.score)) ? Number(a.score) : null;
+          const scoreB = b.score != null && Number.isFinite(Number(b.score)) ? Number(b.score) : null;
+          if (scoreA == null) return scoreB == null ? 0 : 1;
+          if (scoreB == null) return -1;
+          return scoreB - scoreA;
+        });
+        break;
+      case 'lowest':
+        out.sort((a, b) => {
+          const scoreA = a.score != null && Number.isFinite(Number(a.score)) ? Number(a.score) : null;
+          const scoreB = b.score != null && Number.isFinite(Number(b.score)) ? Number(b.score) : null;
+          if (scoreA == null) return scoreB == null ? 0 : 1;
+          if (scoreB == null) return -1;
+          return scoreA - scoreB;
+        });
+        break;
     }
     return out;
   }, [sessions, search, domain, difficulty, status, sort]);
 
   // ── Stats ──────────────────────────────────────────────────────────────────
   const totalCompleted  = sessions.filter(s => s.status === 'completed').length;
-  const avgScore        = sessions.length > 0
-    ? (sessions.reduce((sum, s) => sum + (Number(s.score) || 0), 0) / sessions.length).toFixed(1)
+  const scoredSessions = sessions.filter(s => s.status === 'completed' && s.score != null && Number.isFinite(Number(s.score)));
+  const avgScore = scoredSessions.length > 0
+    ? (scoredSessions.reduce((sum, s) => sum + Number(s.score), 0) / scoredSessions.length).toFixed(1)
     : '—';
-  const best = sessions.reduce((b, s) => (s.score > (b?.score || 0) ? s : b), null);
 
   // ── Export CSV ────────────────────────────────────────────────────────────
   const handleExport = () => {
@@ -140,19 +163,19 @@ export default function History() {
       <main className="flex-1 h-screen overflow-y-auto hide-scrollbar">
 
         {/* Header */}
-        <header className="h-20 px-10 flex items-center justify-between sticky top-0 z-30 bg-surface/80 backdrop-blur-md border-b border-border-subtle">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 sm:px-8">
           <div className="flex items-center gap-4">
             <div className="w-11 h-11 rounded-2xl bg-primary/5 flex items-center justify-center">
               <HistoryIcon size={20} className="text-primary" />
             </div>
             <div>
-              <h1 className="text-2xl font-display font-bold text-slate-900 tracking-tight">Interview History</h1>
+              <h1 className="text-xl font-semibold tracking-tight text-slate-900">Interview History</h1>
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em]">{sessions.length} total sessions</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <button
-              onClick={() => loadSessions(true)}
+              onClick={refreshSessions}
               disabled={refreshing}
               className="btn-glass py-2 px-4 text-sm border-slate-200 flex items-center gap-2"
             >
@@ -170,21 +193,21 @@ export default function History() {
           </div>
         </header>
 
-        <div className="p-10 max-w-7xl mx-auto space-y-8">
+        <div className="mx-auto max-w-7xl space-y-8 p-6 sm:p-8">
 
           {/* ── Summary Stats ─────────────────────────────────────────────── */}
-          <div className="grid grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {[
               { label: 'Total Sessions',    value: sessions.length,   icon: BarChart2,    color: 'text-primary',   bg: 'bg-primary/5'   },
               { label: 'Completed',         value: totalCompleted,    icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-              { label: 'Average Score',     value: `${avgScore}/10`,  icon: TrendingUp,   color: 'text-secondary', bg: 'bg-secondary/5' },
+              { label: 'Average Score',     value: avgScore === '—' ? '—' : `${avgScore}/10`,  icon: TrendingUp,   color: 'text-secondary', bg: 'bg-secondary/5' },
             ].map((s, i) => (
-              <GlassPanel key={s.label} variant="flat" delay={i * 0.08} className="p-7 border-slate-50 shadow-premium-sm">
+              <GlassPanel key={s.label} variant="flat" delay={i * 0.08} className="p-5 border-slate-200 shadow-premium-sm">
                 <div className={`w-11 h-11 ${s.bg} rounded-2xl flex items-center justify-center mb-4`}>
                   <s.icon size={20} className={s.color} />
                 </div>
-                <p className="text-3xl font-black text-slate-900 tracking-tighter">{loading ? '...' : s.value}</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-1">{s.label}</p>
+                <p className="text-2xl font-semibold tabular-nums text-slate-900">{loading ? '...' : s.value}</p>
+                <p className="mt-1 text-xs text-slate-500">{s.label}</p>
               </GlassPanel>
             ))}
           </div>
@@ -193,7 +216,7 @@ export default function History() {
           <div className="space-y-4">
             <div className="flex gap-4">
               {/* Search */}
-              <div className="flex-1 flex items-center gap-3 bg-white border border-border-subtle rounded-2xl px-5 py-3.5 shadow-premium-sm focus-within:border-primary/20 focus-within:shadow-premium-md transition-all">
+              <div className="flex-1 flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 focus-within:border-primary">
                 <Search size={16} className="text-slate-400 shrink-0" />
                 <input
                   value={search}
@@ -213,7 +236,7 @@ export default function History() {
                 <select
                   value={sort}
                   onChange={e => setSort(e.target.value)}
-                  className="appearance-none bg-white border border-border-subtle rounded-2xl px-5 pr-10 py-3.5 text-sm font-bold text-slate-700 focus:outline-none focus:border-primary/20 shadow-premium-sm cursor-pointer"
+                  className="appearance-none rounded-lg border border-slate-200 bg-white px-4 py-3 pr-10 text-sm text-slate-700 focus:border-primary focus:outline-none"
                 >
                   {SORTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
                 </select>
@@ -249,7 +272,7 @@ export default function History() {
                   className="overflow-hidden"
                 >
                   <GlassPanel variant="flat" className="p-6 border-slate-50 shadow-premium-sm" animate={false}>
-                    <div className="grid grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       {/* Domain */}
                       <div>
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3">Domain</p>
@@ -363,16 +386,16 @@ export default function History() {
                   >
                     <GlassPanel
                       variant="flat"
-                      className="p-6 flex items-center justify-between cursor-pointer hover:border-primary/20 border-slate-100 shadow-premium-sm group transition-all"
+                      className="flex items-center justify-between gap-4 border-slate-200 p-5 transition-colors hover:border-primary/40 group"
                       onClick={() => navigate(`/results/${s.id}`)}
                       animate={false}
                     >
                       <div className="flex items-center gap-5">
-                        <div className="w-14 h-14 rounded-2xl bg-primary/5 flex items-center justify-center group-hover:bg-primary/10 transition-colors shrink-0">
-                          <Activity className="w-7 h-7 text-primary" />
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 group-hover:bg-slate-200 transition-colors">
+                          <Activity className="h-5 w-5 text-slate-600" />
                         </div>
                         <div>
-                          <p className="text-base font-bold text-slate-900 tracking-tight capitalize">
+                          <p className="text-base font-semibold capitalize tracking-tight text-slate-900">
                             {DOMAIN_LABELS[s.domain] || s.domain} Interview
                           </p>
                           <div className="flex items-center gap-3 mt-1.5">
@@ -395,7 +418,7 @@ export default function History() {
                         <StatusBadge status={s.status} />
                         <div className={`text-right px-4 py-2 rounded-2xl ${ss.bg}`}>
                           <p className={`text-2xl font-black tracking-tighter ${ss.color}`}>
-                            {Number(s.score || 0).toFixed(1)}
+                            {s.score != null && Number.isFinite(Number(s.score)) ? Number(s.score).toFixed(1) : '—'}
                           </p>
                           <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">/10</p>
                         </div>

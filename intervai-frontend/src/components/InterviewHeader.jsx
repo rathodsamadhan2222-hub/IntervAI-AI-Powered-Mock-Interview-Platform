@@ -1,102 +1,77 @@
-import React from 'react';
-import { Sparkles, Clock } from 'lucide-react';
+
+import { Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function InterviewHeader({
-  interviewName = "AI Technical Assessment",
+  interviewName = 'Technical interview',
   currentQuestionIndex = 1,
   totalQuestions = 8,
-  currentStage = "Technical Interview",
-  formattedTime = "60:00",
-  timerProgress = 1.0,
-  timerTier = "green",
+  currentStage = 'Technical interview',
+  formattedTime = '60:00',
+  timerTier = 'green',
+  submitAction = null,
 }) {
-  const percentCompleted = Math.round((currentQuestionIndex / totalQuestions) * 100);
+  const safeTotal = Math.max(1, Number(totalQuestions) || 1);
+  const percentCompleted = Math.min(
+    100,
+    Math.max(0, Math.round((currentQuestionIndex / safeTotal) * 100))
+  );
 
-  const getTierColor = (tier) => {
-    switch (tier) {
-      case 'red':
-        return '#EF4444'; // rose-500
-      case 'orange':
-        return '#F59E0B'; // amber-500
-      case 'green':
-      default:
-        return '#10B981'; // emerald-500
-    }
-  };
+  const timerColor =
+    timerTier === 'red'
+      ? '#DC2626'
+      : timerTier === 'orange'
+        ? '#D97706'
+        : '#64748B';
 
   return (
-    <header className="sticky top-0 left-0 right-0 z-50 bg-white/75 backdrop-blur-xl border-b border-slate-100/80 px-8 py-4 select-none">
-      <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-8">
-        
-        {/* Left: Branding & Session Name */}
-        <div className="flex items-center gap-4 shrink-0 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-500/10">
-            <Sparkles className="text-white w-5 h-5 animate-pulse" />
-          </div>
+    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white px-5 py-3 sm:px-8">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-5">
+        <div className="flex min-w-0 shrink items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-white">
+            I
+          </span>
+
           <div className="min-w-0">
-            <span className="text-[10px] font-black text-indigo-650 uppercase tracking-[0.2em]">IntervAI Assessment</span>
-            <h2 className="text-base font-black text-slate-800 tracking-tight truncate leading-tight mt-0.5">{interviewName}</h2>
+            <p className="font-mono text-[11px] text-slate-500">
+              {currentStage}
+            </p>
+            <h2 className="truncate text-sm font-semibold text-slate-900">
+              {interviewName}
+            </h2>
           </div>
         </div>
 
-        {/* Center: Stage & Progress tracker */}
-        <div className="flex-1 max-w-xl hidden md:flex flex-col items-center">
-          <div className="w-full flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-1">
-            <span>Stage: {currentStage}</span>
-            <span>Question {currentQuestionIndex} / {totalQuestions} ({percentCompleted}% Completed)</span>
+        <div className="hidden min-w-0 max-w-xl flex-1 flex-col items-center md:flex">
+          <div className="mb-2 flex w-full items-center justify-between gap-4 text-xs text-slate-500">
+            <span>Question {currentQuestionIndex} of {safeTotal}</span>
+            <span>{percentCompleted}%</span>
           </div>
-          
-          {/* Animated Progress Bar */}
-          <div className="w-full h-2 bg-slate-100/80 rounded-full overflow-hidden relative">
+
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
             <motion.div
-              className="h-full bg-gradient-to-r from-indigo-500 to-indigo-600 rounded-full"
+              className="h-full rounded-full bg-primary"
               initial={{ width: 0 }}
               animate={{ width: `${percentCompleted}%` }}
-              transition={{ duration: 0.5, ease: 'easeOut' }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
             />
           </div>
         </div>
 
-        {/* Right: Overall Assessment Timer */}
-        <div className="flex items-center gap-4 shrink-0 bg-slate-50 border border-slate-100 rounded-2xl px-5 py-2.5 shadow-sm">
-          {/* SVG Progress Ring */}
-          <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
-            <svg className="w-full h-full transform -rotate-90">
-              <circle
-                cx="18"
-                cy="18"
-                r="14"
-                className="stroke-slate-200"
-                strokeWidth="2.5"
-                fill="transparent"
-              />
-              <motion.circle
-                cx="18"
-                cy="18"
-                r="14"
-                stroke={getTierColor(timerTier)}
-                strokeWidth="2.5"
-                fill="transparent"
-                strokeDasharray={88}
-                animate={{ strokeDashoffset: 88 * (1 - timerProgress) }}
-                transition={{ duration: 0.5, ease: 'linear' }}
-                strokeLinecap="round"
-              />
-            </svg>
-            <Clock className={`absolute w-3.5 h-3.5 ${timerTier === 'red' ? 'text-rose-500 animate-ping' : 'text-slate-400'}`} />
+        <div className="flex shrink-0 items-center gap-3">
+          <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <Clock size={15} style={{ color: timerColor }} />
+
+            <div className="text-right">
+              <p className="font-mono text-sm font-medium tabular-nums text-slate-900">
+                {formattedTime}
+              </p>
+              <p className="text-[11px] text-slate-500">Remaining</p>
+            </div>
           </div>
 
-          <div className="flex flex-col text-right">
-            <span className={`text-base font-mono font-black tabular-nums tracking-tight leading-none ${
-              timerTier === 'red' ? 'text-rose-600 animate-pulse' : timerTier === 'orange' ? 'text-amber-600' : 'text-slate-700'
-            }`}>
-              {formattedTime}
-            </span>
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mt-1">Remaining</span>
-          </div>
+          {submitAction}
         </div>
-
       </div>
     </header>
   );

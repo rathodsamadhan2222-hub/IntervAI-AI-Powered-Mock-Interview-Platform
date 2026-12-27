@@ -1,24 +1,19 @@
 /**
- * LiveInterview.jsx — Immersive 3D Live Interview UI
- * Matches canvas design: top question card with step count, AI Mentor orb,
- * center studio microphone head with pulse gradient & stand, active timer,
- * animated sound bars, pace widget, finish circle, and confidence bar.
- * Preserves all Web Speech recognition, websocket/axios posts, and next-question routing.
+ * LiveInterview.jsx — compact live interview workspace.
+ * Keeps the existing speech-recognition, answer-submission, evaluation,
+ * integrity-monitoring, timer, and next-question flows.
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Mic, Square, Send, RotateCcw, ChevronRight, ChevronLeft,
-  Brain, Check, Clock, TrendingUp, Sparkles, Play
+  Mic, Send, RotateCcw, ChevronRight, Check
 } from 'lucide-react';
 import { getSession, getNextQuestion, endSession, updateSessionAnalytics } from '../services/interviewService';
 import { useToast } from '../hooks/useToast';
 import api from '../services/api';
-import GlassPanel from '../components/GlassPanel';
-import CustomCursor from '../components/CustomCursor';
 import EvaluationCard from '../components/EvaluationCard';
-import { useIntegrity } from '../context/IntegrityProvider';
+import { useIntegrity } from '../context/integrityContext';
 import InterviewIntegrityBadge from '../components/InterviewIntegrityBadge';
 import InterviewMonitoringPanel from '../components/InterviewMonitoringPanel';
 import IntegrityWarnings from '../components/IntegrityWarnings';
@@ -26,6 +21,12 @@ import useInterviewTimer from '../hooks/useInterviewTimer';
 import useOverallTimer from '../hooks/useOverallTimer';
 import InterviewHeader from '../components/InterviewHeader';
 import InterviewStageIndicator from '../components/InterviewStageIndicator';
+
+const WAVEFORM_BARS = Array.from({ length: 32 }, (_, index) => ({
+  height: 10 + ((index * 17) % 45),
+  opacity: 0.4 + ((index * 7) % 6) / 10,
+  duration: 0.35 + ((index * 11) % 30) / 100,
+}));
 
 const DOMAIN_NAMES = {
   dsa: 'Data Structures & Algorithms',
@@ -64,15 +65,28 @@ export default function LiveInterview() {
   const [evaluation, setEvaluation] = useState(null);
   const [pageLoading, setPageLoading] = useState(true);
   const [nextLoading, setNextLoading] = useState(false);
+  const [finalSubmitLoading, setFinalSubmitLoading] = useState(false);
+  const finalSubmitLockRef = useRef(false);
+  const finalAnswerSubmittedRef = useRef(false);
 
   const recognitionRef = useRef(null);
   const accumulatedRef = useRef('');
+  const handleTimeUpRef = useRef(null);
 
-  const { timeLeft, elapsed, progress, tier, formattedTime, reset } = useInterviewTimer({
+  const stopRecognition = useCallback(() => {
+    try {
+      recognitionRef.current?.abort();
+    } catch {
+      // The browser may have already stopped the recognition session.
+    }
+    recognitionRef.current = null;
+  }, []);
+
+  const { elapsed, reset } = useInterviewTimer({
     totalSeconds: question?.expected_answer_time || 120,
     isRunning: recordingState === 'recording',
-    onTimeUp: () => handleTimeUp(),
-    onWarning: (sec) => {}, // hidden per-question warning
+    onTimeUp: () => handleTimeUpRef.current?.(),
+    onWarning: () => undefined, // hidden per-question warning
   });
 
   const [isTimedOut, setIsTimedOut] = useState(false);
@@ -97,9 +111,11 @@ export default function LiveInterview() {
 
     try {
       await endSession(sessionId);
-    } catch {}
+    } catch {
+      console.warn('[LiveInterview] Session finalization request failed after timeout.');
+    }
     navigate(`/results/${sessionId}`);
-  }, [sessionId, elapsed, navigate, toast]);
+  }, [sessionId, elapsed, navigate, toast, stopRecognition, setAndRefRecordingState]);
 
   const handleWarningAlert = useCallback((mins) => {
     if (mins === 10) {
@@ -112,7 +128,6 @@ export default function LiveInterview() {
   }, [toast]);
 
   const { 
-    timeLeft: overallTimeLeft, 
     progress: overallProgress, 
     tier: overallTier, 
     showScreenGlow, 
@@ -129,7 +144,7 @@ export default function LiveInterview() {
   useEffect(() => {
     startMonitoring(sessionId);
     return () => stopMonitoring();
-  }, [sessionId]);
+  }, [sessionId, startMonitoring, stopMonitoring]);
 
   // ─── Analytics Tracking ───────────────────────────────────────────────────
   const analyticsRef = useRef({
@@ -168,7 +183,7 @@ export default function LiveInterview() {
     const handleVisibilityChange = () => {
       if (document.hidden) {
         analyticsRef.current.tab_switch_count += 1;
-        toast.warn("⚠️ Security warning: Focus switch detected! Recruiter notification logged.");
+        toast.warn('Focus change detected. Please return to the interview window.');
         analyticsRef.current.warning_count += 1;
       }
     };
@@ -196,7 +211,9 @@ export default function LiveInterview() {
         fullscreen_active_sec: metrics.fullscreen_active_sec,
         tab_switch_count: metrics.tab_switch_count,
         warning_count: metrics.warning_count,
-      }).catch(() => {});
+      }).catch((error) => {
+        console.warn('[LiveInterview] Failed to persist interview analytics:', error);
+      });
     }, 10000);
 
     return () => clearInterval(pushTimer);
@@ -232,14 +249,7 @@ export default function LiveInterview() {
       cancelled = true;
       stopRecognition();
     };
-  }, [sessionId, navigate, toast]);
-
-  const stopRecognition = () => {
-    try {
-      recognitionRef.current?.abort();
-    } catch { }
-    recognitionRef.current = null;
-  };
+  }, [sessionId, navigate, toast, stopRecognition]);
 
   // ─── Web Speech Recording Handlers ─────────────────────────────────────────
   const startRecording = useCallback(() => {
@@ -249,6 +259,7 @@ export default function LiveInterview() {
       return;
     }
     accumulatedRef.current = '';
+    finalAnswerSubmittedRef.current = false;
     setLiveTranscript('');
     setInterimText('');
     setFeedback(null);
@@ -276,7 +287,9 @@ export default function LiveInterview() {
       if (recordingStateRef.current === 'recording') {
         try {
           rec.start();
-        } catch { }
+        } catch {
+        // Speech recognition can become inactive between browser callbacks.
+      }
       }
     };
     recognitionRef.current = rec;
@@ -291,7 +304,7 @@ export default function LiveInterview() {
     stopRecognition();
     setFinalTranscript(accumulatedRef.current.trim());
     setAndRefRecordingState('recorded');
-  }, [setAndRefRecordingState]);
+  }, [setAndRefRecordingState, stopRecognition]);
 
   const handleSubmit = useCallback(async () => {
     const text = finalTranscript.trim() || accumulatedRef.current.trim();
@@ -310,11 +323,56 @@ export default function LiveInterview() {
         setEvaluation(res.data.evaluation);
       }
       setAndRefRecordingState('idle');
-    } catch (err) {
+    } catch {
       toast.error('Failed to submit answer.');
       setAndRefRecordingState('recorded');
     }
   }, [finalTranscript, elapsed, sessionId, toast, setAndRefRecordingState]);
+
+  const handleSubmitInterview = useCallback(async () => {
+    if (finalSubmitLockRef.current || recordingStateRef.current === 'submitting') return;
+
+    finalSubmitLockRef.current = true;
+    setFinalSubmitLoading(true);
+
+    const currentState = recordingStateRef.current;
+    const currentAnswerNeedsSubmission = currentState === 'recording' || currentState === 'recorded';
+    const currentText = finalTranscript.trim() || accumulatedRef.current.trim();
+
+    // Stop speech recognition before finalizing so it cannot restart in the background.
+    setAndRefRecordingState('submitting');
+    stopRecognition();
+
+    try {
+      // Submit the currently captured answer only when it has not already been sent.
+      if (currentAnswerNeedsSubmission && currentText && !finalAnswerSubmittedRef.current) {
+        await api.post(`/interviews/${sessionId}/answer-text`, {
+          transcript: currentText,
+          duration: elapsed,
+        });
+        finalAnswerSubmittedRef.current = true;
+      }
+
+      // endSession aggregates every answer already stored for this interview session.
+      await endSession(sessionId);
+      toast.success('Interview submitted successfully.');
+      navigate(`/interview/${sessionId}/coding`);
+    } catch (error) {
+      finalSubmitLockRef.current = false;
+      setFinalSubmitLoading(false);
+      setAndRefRecordingState(currentAnswerNeedsSubmission && currentText ? 'recorded' : 'idle');
+      const detail = error?.response?.data?.detail;
+      toast.error(typeof detail === 'string' ? detail : 'Failed to submit the interview. Please try again.');
+    }
+  }, [
+    finalTranscript,
+    elapsed,
+    sessionId,
+    navigate,
+    toast,
+    stopRecognition,
+    setAndRefRecordingState,
+  ]);
 
   const handleNext = useCallback(async () => {
     setNextLoading(true);
@@ -327,6 +385,7 @@ export default function LiveInterview() {
       }
       setQuestion(q);
       setQuestionIndex(q.order_index || 1);
+      finalAnswerSubmittedRef.current = false;
       setFeedback(null);
       setEvaluation(null);
       setAndRefRecordingState('idle');
@@ -363,17 +422,21 @@ export default function LiveInterview() {
         setEvaluation(res.data.evaluation);
       }
       setAndRefRecordingState('idle');
-    } catch (err) {
+    } catch {
       toast.error('Failed to submit answer.');
       setAndRefRecordingState('recorded');
     }
-  }, [sessionId, toast, handleNext, question]);
+  }, [sessionId, toast, handleNext, question, stopRecognition, setAndRefRecordingState]);
+
+  useEffect(() => {
+    handleTimeUpRef.current = handleTimeUp;
+  }, [handleTimeUp]);
 
   if (pageLoading) {
     return (
       <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white gap-4 font-display">
         <div className="w-10 h-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-black uppercase tracking-widest text-slate-400">Syncing Interview Core...</p>
+        <p className="text-sm font-black uppercase tracking-widest text-slate-400">Loading interview…</p>
       </div>
     );
   }
@@ -381,8 +444,8 @@ export default function LiveInterview() {
   const activePercent = totalQuestions > 0 ? (questionIndex / totalQuestions) * 100 : 30;
 
   return (
-    <div className={`relative w-full min-h-screen bg-[#F8FAFC] overflow-x-hidden font-sans text-slate-900 selection:bg-blue-100 flex flex-col justify-between transition-all duration-500 ${
-      showScreenGlow ? 'ring-[12px] ring-rose-500 ring-inset animate-pulse' : ''
+    <div className={`relative flex h-[100svh] min-h-[640px] w-full flex-col overflow-x-hidden bg-[#F8FAFC] font-sans text-slate-900 selection:bg-blue-100 transition-all duration-500 ${
+      showScreenGlow ? 'ring-[12px] ring-rose-500 ring-inset' : ''
     }`}>
       {/* Timeout Overlay Screen */}
       <AnimatePresence>
@@ -403,20 +466,18 @@ export default function LiveInterview() {
               </div>
               <h2 className="text-3xl font-black tracking-tight">Interview Completed</h2>
               <p className="text-slate-400 text-sm leading-relaxed">
-                Your answers and session metrics have been securely saved. Please wait while our AI models compile the detailed report...
+                Your interview time has ended. The session is being prepared for review.
               </p>
               <div className="flex justify-center items-center gap-3 text-xs text-indigo-400 font-bold uppercase tracking-widest animate-pulse">
                 <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-                Generating AI Evaluation...
+                Preparing interview report…
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <CustomCursor />
       <InterviewIntegrityBadge />
-      <InterviewMonitoringPanel />
       <IntegrityWarnings />
 
       {/* Sticky Premium Header */}
@@ -431,240 +492,250 @@ export default function LiveInterview() {
       />
 
       {/* Stage Indicator */}
-      <InterviewStageIndicator currentStageIdx={session?.domain === 'resume' ? 1 : 1} />
+      <InterviewStageIndicator currentStageIdx={1} />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col justify-between p-10 max-w-[1440px] mx-auto w-full relative z-10">
+      {/* Whole-interview submit action — positioned in the top-right action area. */}
+      <div className="fixed right-4 top-[155px] z-[45] w-[190px] max-w-[calc(100vw-2rem)] sm:right-8 xl:right-12">
+        <button
+          type="button"
+          onClick={handleSubmitInterview}
+          disabled={finalSubmitLoading || recordingState === 'submitting' || nextLoading}
+          data-testid="submit-interview-button"
+          aria-label="Submit the complete interview"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-none transition-colors hover:bg-[#24445F] focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {finalSubmitLoading ? (
+            <>
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              Submitting...
+            </>
+          ) : (
+            <>
+              <Send size={16} /> Submit Interview
+            </>
+          )}
+        </button>
+      </div>
 
-      {/* ─── Header Section ─────────────────────────────────────────────────── */}
-      <header className="flex items-center justify-between w-full relative z-20">
-        {/* Question Panel */}
-        <div id="q-panel-container" className="w-full max-w-3xl">
-          <div className="bg-white border border-slate-100 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.02),0_20px_40px_-10px_rgba(0,0,0,0.03)] rounded-[32px] p-10">
-            <div className="flex items-center gap-3 mb-6">
-              <span className="text-[12px] font-bold text-blue-600 tracking-wide">
-                Step {String(questionIndex).padStart(2, '0')} of {String(totalQuestions).padStart(2, '0')}
+      {/* Main Content Area — compact, single-screen interview workspace */}
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-4 px-4 pt-14 pb-4 sm:px-6 lg:px-8">
+        {/* Question */}
+        <section className="shrink-0 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm sm:px-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
+                Question {String(questionIndex).padStart(2, '0')} of {String(totalQuestions).padStart(2, '0')}
               </span>
-              <div className="h-1 w-24 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
                 <div
-                  className="h-full bg-blue-500 rounded-full transition-all duration-500"
+                  className="h-full rounded-full bg-blue-600 transition-all duration-500"
                   style={{ width: `${activePercent}%` }}
                 />
               </div>
             </div>
-            <h1 id="question-text" className="text-3xl lg:text-4xl font-semibold text-slate-800 leading-tight tracking-tight">
-              "{question?.question_text || 'Explain your past technical leadership experiences.'}"
-            </h1>
-            <p className="mt-6 text-slate-500 font-medium text-base leading-relaxed max-w-xl">
-              {question?.topic
-                ? `Focus topic: ${question.topic}`
-                : session?.domain
-                  ? `Focus on demonstrating strong, clean fundamentals in ${DOMAIN_NAMES[session.domain] || session.domain.toUpperCase()}.`
-                  : 'Focus on providing a detailed, technically correct response.'
-              }
-            </p>
-          </div>
-        </div>
-
-        {/* AI Assistant Avatar status */}
-        <div className="flex flex-col items-center ml-12 shrink-0">
-          <div id="ai-assistant" className="relative">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 to-indigo-700 shadow-2xl flex items-center justify-center relative overflow-hidden group">
-              <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <Brain className="text-white w-9 h-9" />
-            </div>
-            <div className="absolute -bottom-2 -right-2 w-8 h-8 bg-white border border-slate-100 rounded-full flex items-center justify-center shadow-sm">
-              <div className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse" />
-            </div>
-          </div>
-          <div className="mt-4 text-center">
-            <p className="text-sm font-bold text-slate-800">AI Mentor</p>
-            <p className="text-[11px] font-medium text-slate-400">Listening active</p>
-          </div>
-        </div>
-      </header>
-
-      {/* ─── Main Focus Microphone Stage ────────────────────────────────────── */}
-      <main className="flex-1 flex flex-col items-center justify-center relative py-12 z-10">
-        <div id="mic-stage" className="relative flex flex-col items-center">
-
-          {/* Studio Microphone Unit */}
-          <div id="mic-unit" className="relative z-20 flex flex-col items-center group">
-            {/* Mic Head Grid Mesh */}
-            <div id="mic-head" className="w-28 h-40 bg-[#1E293B] rounded-[56px] relative overflow-hidden shadow-[0_40px_80px_rgba(15,23,42,0.3),inset_0_4px_8px_rgba(255,255,255,0.05)] border-2 border-[#334155]">
-              {/* Mesh texture */}
-              <div
-                className="absolute inset-0 opacity-20"
-                style={{
-                  backgroundImage: 'radial-gradient(rgba(255,255,255,0.15) 1.5px, transparent 0)',
-                  backgroundSize: '4px 4px',
-                }}
-              />
-
-              {/* Dynamic pulse glow inside head */}
-              <motion.div
-                id="mic-pulse"
-                animate={{
-                  scale: recordingState === 'recording' ? [1, 1.4, 1] : 1,
-                  opacity: recordingState === 'recording' ? [0.4, 0.8, 0.4] : 0.2,
-                }}
-                transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 bg-blue-400/20 blur-[30px] rounded-full"
-              />
-
-              {/* Reflections */}
-              <div className="absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-white/10 to-transparent" />
-              <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-black/20 to-transparent" />
-              <div className="absolute top-6 left-8 w-2 h-24 bg-white/5 blur-sm rounded-full rotate-6" />
-            </div>
-
-            {/* Metal Connector neck */}
-            <div className="w-8 h-10 bg-gradient-to-r from-slate-400 via-slate-100 to-slate-400 -mt-1 relative z-10 shadow-lg" />
-
-            {/* Circular Timer mount replacement — Standby/Recording status */}
-            <div className="relative flex flex-col items-center -mt-1">
-              <div className="w-44 h-16 bg-white rounded-t-[36px] border-x border-t border-slate-200/50 shadow-sm flex flex-col items-center justify-center pt-2">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-3 h-3 rounded-full ${
-                    recordingState === 'recording'
-                      ? 'bg-rose-500 animate-ping'
-                      : recordingState === 'submitting'
-                        ? 'bg-indigo-500 animate-pulse'
-                        : 'bg-emerald-500'
-                  }`} />
-                  <span className="text-xs font-black uppercase tracking-widest text-slate-700">
-                    {recordingState === 'recording'
-                      ? 'Recording'
-                      : recordingState === 'submitting'
-                        ? 'Analyzing'
-                        : 'Neural Link'
-                    }
-                  </span>
-                </div>
-              </div>
-              {/* Stand base plate */}
-              <div className="w-52 h-4 bg-slate-100 rounded-full shadow-inner border border-slate-200/50" />
-            </div>
-          </div>
-
-          {/* Large soft back shadow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] bg-blue-50/50 blur-[130px] -z-10 rounded-full" />
-
-          {/* Dynamic Audio Waveform bars */}
-          <div id="waveform" className="mt-10 flex items-end justify-center gap-1.5 h-20 min-w-[280px]">
-            <AnimatePresence>
-              {recordingState === 'recording' ? (
-                Array.from({ length: 32 }).map((_, i) => (
-                  <motion.div
-                    key={i}
-                    animate={{
-                      height: [8, 10 + Math.random() * 45, 8],
-                      opacity: [0.15, 0.4 + Math.random() * 0.6, 0.15],
-                    }}
-                    transition={{ duration: 0.35 + Math.random() * 0.3, repeat: Infinity, delay: i * 0.03 }}
-                    className="w-1 bg-blue-500 rounded-full"
-                  />
-                ))
-              ) : (
-                <div className="text-center font-bold text-xs text-slate-400 uppercase tracking-widest leading-loose">
-                  {recordingState === 'idle' && 'Click Mic Below to Speak'}
-                  {recordingState === 'recorded' && 'Answer captured — ready to submit'}
-                  {recordingState === 'submitting' && 'AI core analyzing metrics...'}
-                </div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Captured / Live Transcript Sub-bar */}
-          {(liveTranscript || finalTranscript) && (
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-6 text-sm text-slate-500 text-center font-medium max-w-xl leading-relaxed italic bg-white/40 backdrop-blur-md px-6 py-3 rounded-full border border-slate-100 shadow-sm"
-            >
-              "{recordingState === 'recording' ? (liveTranscript + ' ' + interimText) : finalTranscript}"
-            </motion.p>
-          )}
-        </div>
-      </main>
-
-      {/* ─── Footer Controls ─────────────────────────────────────────────────── */}
-      <footer className="w-full flex justify-center relative z-20">
-        <div className="bg-white border border-slate-100 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.02),0_20px_40px_-10px_rgba(0,0,0,0.03)] rounded-[32px] px-10 py-5 flex items-center justify-center">
-
-          {/* Central Trigger Action */}
-          <div className="flex flex-col items-center select-none">
-            <AnimatePresence mode="wait">
-              {recordingState === 'idle' && (
-                <motion.button
-                  key="start"
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={startRecording}
-                  data-testid="start-recording-button"
-                  className="w-20 h-20 bg-white border-4 border-slate-100 rounded-full flex items-center justify-center shadow-xl hover:border-blue-500/20"
-                >
-                  <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center hover:bg-blue-100 transition-colors">
-                    <Mic className="text-blue-600" size={22} />
-                  </div>
-                </motion.button>
-              )}
-
-              {recordingState === 'recording' && (
-                <motion.button
-                  key="stop"
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={stopRecording}
-                  data-testid="stop-recording-button"
-                  className="w-20 h-20 bg-white border-4 border-slate-100 rounded-full flex items-center justify-center shadow-xl hover:border-red-500/20"
-                >
-                  <div className="w-12 h-12 bg-rose-50 rounded-full flex items-center justify-center hover:bg-rose-100 transition-colors">
-                    <div className="w-4 h-4 bg-rose-500 rounded" />
-                  </div>
-                </motion.button>
-              )}
-
-              {recordingState === 'recorded' && (
-                <div key="action" className="flex gap-4">
-                  {/* Reset / retry */}
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    onClick={() => setRecordingState('idle')}
-                    className="w-14 h-14 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-50 shadow-md"
-                  >
-                    <RotateCcw size={16} />
-                  </motion.button>
-                  {/* Submit */}
-                  <motion.button
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={handleSubmit}
-                    data-testid="submit-answer-button"
-                    className="w-16 h-16 bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg shadow-blue-500/25 hover:bg-blue-700"
-                  >
-                    <Send size={18} className="ml-0.5" />
-                  </motion.button>
-                </div>
-              )}
-
-              {recordingState === 'submitting' && (
-                <div key="loader" className="w-20 h-20 bg-white border-4 border-slate-100 rounded-full flex items-center justify-center shadow-xl">
-                  <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                </div>
-              )}
-            </AnimatePresence>
-
-            <span className="mt-3 text-[11px] font-bold text-slate-550 tracking-wide uppercase">
-              {recordingState === 'idle' && 'Start Session'}
-              {recordingState === 'recording' && 'Mute Answer'}
-              {recordingState === 'recorded' && 'Analyze Voice'}
-              {recordingState === 'submitting' && 'Computing...'}
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">
+              {question?.topic || DOMAIN_NAMES[session?.domain] || 'Technical interview'}
             </span>
           </div>
 
-        </div>
-      </footer>
+          <h1
+            id="question-text"
+            className="max-h-32 overflow-y-auto text-xl font-semibold leading-snug tracking-tight text-slate-900 sm:text-2xl"
+          >
+            {question?.question_text || 'Explain your past technical leadership experiences.'}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-500">
+            {question?.topic
+              ? `Focus topic: ${question.topic}`
+              : session?.domain
+                ? `Give a clear, structured answer demonstrating your understanding of ${DOMAIN_NAMES[session.domain] || session.domain.toUpperCase()}.`
+                : 'Give a clear, structured answer with relevant examples.'
+            }
+          </p>
+        </section>
+
+        {/* Answer workspace */}
+        <main className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-[minmax(0,1fr)_280px] md:overflow-hidden">
+          {/* Transcript and recording status */}
+          <section className="flex min-h-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Your answer</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Speak naturally. Your transcript appears here.</p>
+              </div>
+              <span className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${
+                recordingState === 'recording'
+                  ? 'bg-rose-50 text-rose-700'
+                  : recordingState === 'submitting'
+                    ? 'bg-blue-50 text-blue-700'
+                    : recordingState === 'recorded'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-slate-100 text-slate-600'
+              }`}>
+                <span className={`h-2 w-2 rounded-full ${
+                  recordingState === 'recording'
+                    ? 'animate-pulse bg-rose-500'
+                    : recordingState === 'submitting'
+                      ? 'animate-pulse bg-blue-500'
+                      : recordingState === 'recorded'
+                        ? 'bg-emerald-500'
+                        : 'bg-slate-400'
+                }`} />
+                {recordingState === 'recording'
+                  ? 'Recording'
+                  : recordingState === 'submitting'
+                    ? 'Submitting'
+                    : recordingState === 'recorded'
+                      ? 'Ready to submit'
+                      : 'Not recording'}
+              </span>
+            </div>
+
+            <div
+              id="waveform"
+              aria-label={recordingState === 'recording' ? 'Audio recording in progress' : 'Recording status'}
+              className="my-4 flex h-14 shrink-0 items-center justify-center gap-1 rounded-xl bg-slate-50 px-3"
+            >
+              {recordingState === 'recording' ? (
+                <AnimatePresence>
+                  {WAVEFORM_BARS.slice(0, 24).map(({ height, opacity, duration }, index) => (
+                    <motion.div
+                      key={index}
+                      animate={{ height: [6, height, 6], opacity: [0.2, opacity, 0.2] }}
+                      transition={{ duration, repeat: Infinity, delay: index * 0.025 }}
+                      className="w-1 rounded-full bg-blue-600"
+                    />
+                  ))}
+                </AnimatePresence>
+              ) : (
+                <p className="text-center text-xs font-medium text-slate-500">
+                  {recordingState === 'recorded'
+                    ? 'Answer captured. Review the transcript, then submit.'
+                    : recordingState === 'submitting'
+                      ? 'Submitting your answer for AI evaluation…'
+                      : 'Start recording when you are ready.'}
+                </p>
+              )}
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              {(recordingState === 'recording' ? `${liveTranscript} ${interimText}`.trim() : finalTranscript) ? (
+                <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                  {recordingState === 'recording' ? `${liveTranscript} ${interimText}`.trim() : finalTranscript}
+                </p>
+              ) : (
+                <p className="text-sm leading-6 text-slate-400">
+                  Your recognized speech will appear here after you start speaking.
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Recording controls and camera monitoring share the right column. */}
+          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto md:pr-1">
+          {/* One functional microphone and explicit submit action */}
+          <section className="shrink-0 flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
+            <p className="text-sm font-semibold text-slate-900">Recording controls</p>
+            <p className="mt-1 max-w-[190px] text-xs leading-5 text-slate-500">
+              {recordingState === 'idle'
+                ? 'Tap the microphone to start your answer.'
+                : recordingState === 'recording'
+                  ? 'Select stop when you have finished speaking.'
+                  : recordingState === 'recorded'
+                    ? 'Your transcript is ready to submit.'
+                    : 'Please wait while your answer is evaluated.'}
+            </p>
+
+            <div className="mt-5 flex min-h-[116px] w-full items-center justify-center">
+              <AnimatePresence mode="wait">
+                {recordingState === 'idle' && (
+                  <motion.button
+                    key="start-recording"
+                    type="button"
+                    aria-label="Start recording answer"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={startRecording}
+                    data-testid="start-recording-button"
+                    className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-600 text-white shadow-md shadow-blue-600/20 transition-colors hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200"
+                  >
+                    <Mic size={30} aria-hidden="true" />
+                  </motion.button>
+                )}
+
+                {recordingState === 'recording' && (
+                  <motion.button
+                    key="stop-recording"
+                    type="button"
+                    aria-label="Stop recording answer"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={stopRecording}
+                    data-testid="stop-recording-button"
+                    className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-600 text-white shadow-md shadow-rose-600/20 transition-colors hover:bg-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-200"
+                  >
+                    <span className="h-6 w-6 rounded-sm bg-white" />
+                  </motion.button>
+                )}
+
+                {recordingState === 'recorded' && (
+                  <motion.div
+                    key="answer-actions"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex w-full flex-col gap-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFinalTranscript('');
+                        setLiveTranscript('');
+                        setInterimText('');
+                        accumulatedRef.current = '';
+                        setAndRefRecordingState('idle');
+                      }}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                    >
+                      <RotateCcw size={15} /> Record again
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSubmit}
+                      data-testid="submit-answer-button"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200"
+                    >
+                      <Send size={16} /> Submit answer
+                    </button>
+                  </motion.div>
+                )}
+
+                {recordingState === 'submitting' && (
+                  <motion.div
+                    key="submitting"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-50"
+                    role="status"
+                    aria-label="Submitting answer"
+                  >
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <p className="mt-3 text-[11px] font-medium text-slate-400">
+              {recordingState === 'idle' && 'Microphone is ready'}
+              {recordingState === 'recording' && 'Recording in progress'}
+              {recordingState === 'recorded' && 'Check your transcript before submitting'}
+              {recordingState === 'submitting' && 'Processing answer…'}
+            </p>
+
+          </section>
+
+            <InterviewMonitoringPanel />
+          </div>
+        </main>
 
       {/* ─── Feedback modal / panel state layer ──────────────────────────────── */}
       <AnimatePresence>
@@ -690,56 +761,51 @@ export default function LiveInterview() {
                   nextLoading={nextLoading}
                 />
               ) : (
-                <div className="space-y-8">
-                  <div className="flex justify-between items-start">
+                <div className="space-y-6">
+                  <div className="flex items-start justify-between gap-6">
                     <div className="space-y-1">
-                      <p className="text-blue-600 font-bold uppercase tracking-widest text-xs">AI Evaluation</p>
-                      <h3 className="text-3xl font-bold text-slate-900 tracking-tight">Instant Feedback</h3>
+                      <p className="text-xs font-medium text-slate-500">Answer evaluation</p>
+                      <h3 className="text-2xl font-semibold text-slate-900">Response feedback</h3>
                     </div>
-                    <div className="text-center">
-                      <p className="text-5xl font-black text-slate-900 leading-none">
-                        {(feedback.score !== undefined && feedback.score !== null
-                          ? feedback.score
-                          : feedback.scores
-                            ? (((feedback.scores.technical || 0) +
-                              (feedback.scores.communication || 0) +
-                              (feedback.scores.confidence || 0) +
-                              (feedback.scores.relevance || 0) +
-                              (feedback.scores.structure || 0)) / 5) * 10
-                            : 0
-                        ).toFixed(1)}
+                    <div className="shrink-0 text-right">
+                      <p className="text-4xl font-semibold tabular-nums text-slate-900">
+                        {feedback.score != null && Number.isFinite(Number(feedback.score)) ? Number(feedback.score).toFixed(1) : '—'}
                       </p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Overall Score</p>
+                      <p className="mt-1 text-xs text-slate-500">Overall score</p>
                     </div>
                   </div>
 
-                  <div className="grid md:grid-cols-2 gap-8">
+                  <div className="grid gap-6 md:grid-cols-2">
                     <div className="space-y-3">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Strengths & Improvements</p>
-                      <p className="text-slate-650 leading-relaxed font-medium text-sm">
-                        {feedback.ai_feedback || 'Your answer covers technical challenges nicely. Try to add concrete outcomes.'}
+                      <p className="text-sm font-medium text-slate-700">Feedback</p>
+                      <p className="text-sm leading-6 text-slate-600">
+                        {feedback.ai_feedback || 'No written feedback was returned for this answer.'}
                       </p>
                     </div>
                     <div className="space-y-4">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Metrics</p>
-                      {['technical', 'communication', 'confidence', 'relevance', 'structure'].map(key => (
-                        <div key={key}>
-                          <div className="flex justify-between mb-1 text-xs font-bold text-slate-600">
-                            <span className="capitalize">{key}</span>
-                            <span>{((feedback.scores?.[key] || 7.5) * 10).toFixed(0)}/100</span>
-                          </div>
-                          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${(feedback.scores?.[key] || 7.5) * 10}%` }}
-                              className="h-full bg-blue-500 rounded-full"
-                            />
-                          </div>
-                        </div>
-                      ))}
+                      <p className="text-sm font-medium text-slate-700">Scored dimensions</p>
+                      {['technical', 'communication', 'confidence', 'relevance', 'structure']
+                        .filter((key) => feedback.scores?.[key] != null && Number.isFinite(Number(feedback.scores[key])))
+                        .map((key) => {
+                          const value = Math.max(0, Math.min(10, Number(feedback.scores[key])));
+                          return (
+                            <div key={key}>
+                              <div className="mb-1 flex justify-between text-xs text-slate-600">
+                                <span className="capitalize">{key.replace(/_/g, ' ')}</span>
+                                <span className="tabular-nums">{Math.round(value * 10)}/100</span>
+                              </div>
+                              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                                <div className="h-full rounded-full bg-primary" style={{ width: `${value * 10}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      {['technical', 'communication', 'confidence', 'relevance', 'structure']
+                        .every((key) => feedback.scores?.[key] == null || !Number.isFinite(Number(feedback.scores[key]))) && (
+                          <p className="text-sm text-slate-500">No metric scores were returned for this answer.</p>
+                        )}
                     </div>
                   </div>
-
                   <button
                     onClick={handleNext}
                     disabled={nextLoading}

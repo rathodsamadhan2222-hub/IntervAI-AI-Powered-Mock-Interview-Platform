@@ -6,6 +6,11 @@ import { useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
+const unitNoise = (seed) => {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+};
+
 function Particles({ count = 120 }) {
   const ref = useRef();
 
@@ -13,10 +18,10 @@ function Particles({ count = 120 }) {
     const pos = new Float32Array(count * 3);
     const sp  = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      pos[i * 3]     = (Math.random() - 0.5) * 20;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 20;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 10;
-      sp[i]           = 0.002 + Math.random() * 0.004;
+      pos[i * 3]     = (unitNoise(i * 4 + 1) - 0.5) * 20;
+      pos[i * 3 + 1] = (unitNoise(i * 4 + 2) - 0.5) * 20;
+      pos[i * 3 + 2] = (unitNoise(i * 4 + 3) - 0.5) * 10;
+      sp[i]           = 0.002 + unitNoise(i * 4 + 4) * 0.004;
     }
     return { positions: pos, speeds: sp };
   }, [count]);

@@ -1,7 +1,12 @@
-import React, { useRef, useMemo } from 'react';
+import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Float, Sphere, MeshDistortMaterial, Points, PointMaterial, Line } from '@react-three/drei';
 import * as THREE from 'three';
+
+const unitNoise = (seed) => {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+};
 
 export default function NeuralCore({ mouse }) {
   const coreRef = useRef();
@@ -12,9 +17,9 @@ export default function NeuralCore({ mouse }) {
   const positions = useMemo(() => {
     const pos = new Float32Array(particlesCount * 3);
     for (let i = 0; i < particlesCount; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 6;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 6;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 6;
+      pos[i * 3] = (unitNoise(i * 3 + 1) - 0.5) * 6;
+      pos[i * 3 + 1] = (unitNoise(i * 3 + 2) - 0.5) * 6;
+      pos[i * 3 + 2] = (unitNoise(i * 3 + 3) - 0.5) * 6;
     }
     return pos;
   }, []);
@@ -76,9 +81,9 @@ export default function NeuralCore({ mouse }) {
             points={[
               [0, 0, 0],
               [
-                (Math.random() - 0.5) * 5,
-                (Math.random() - 0.5) * 5,
-                (Math.random() - 0.5) * 5
+                (unitNoise(i * 3 + 1 + 900) - 0.5) * 5,
+                (unitNoise(i * 3 + 2 + 900) - 0.5) * 5,
+                (unitNoise(i * 3 + 3 + 900) - 0.5) * 5
               ]
             ]}
             color="#4F46E5"
